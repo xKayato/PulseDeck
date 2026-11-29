@@ -59,16 +59,6 @@ if (-not $SkipGroup) {
     }
 }
 
-# Active le module dans la configuration (PulseDeck doit être arrêté pour ne pas l'écraser)
-$cfgPath = Join-Path $env:APPDATA 'PulseDeck\config.local.json'
-if (Test-Path $cfgPath) {
-    $running = Get-Process PulseDeck -ErrorAction SilentlyContinue
-    if ($running) {
-        Write-Host "  Activez le module « PresentMon (FPS) » dans le widget Auto-monitoring (profil Diagnostic)." -ForegroundColor Yellow
-    } else {
-        $cfg = Get-Content $cfgPath -Raw -Encoding UTF8 | ConvertFrom-Json
-        $cfg.modules | Add-Member -NotePropertyName presentmon -NotePropertyValue $true -Force
-        [IO.File]::WriteAllText($cfgPath, ($cfg | ConvertTo-Json -Depth 10), (New-Object Text.UTF8Encoding $false))
-        Write-Host "  ✔ Module FPS activé" -ForegroundColor Green
-    }
-}
+# Le module « PresentMon (FPS) » est actif par défaut dans PulseDeck : rien à configurer.
+# (S'il a été désactivé, le réactiver dans le widget Auto-monitoring, profil Diagnostic.)
+Write-Host "  Le module FPS démarre automatiquement dès qu'un écran affiche un widget FPS." -ForegroundColor Green

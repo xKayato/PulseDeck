@@ -42,7 +42,9 @@ namespace PulseDeck.Core
                 ["processes"] = true,
                 ["media"] = true,
                 ["audio"] = true,
-                ["presentmon"] = false,
+                // Actif par défaut : ne fait rien tant que PresentMon n'est pas installé
+                // et qu'aucun écran n'affiche de FPS
+                ["presentmon"] = true,
                 ["selfmon"] = true,
             },
             ["sensors"] = new JObj

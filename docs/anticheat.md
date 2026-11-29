@@ -46,7 +46,8 @@ de mesure de performance grand public.
   figée depuis GitHub, vérifie l'empreinte SHA-256 et la signature Intel, puis ajoute votre compte au
   groupe Windows « Utilisateurs du journal de performances ». C'est le droit nécessaire pour lire les
   événements ETW sans être administrateur. Il prend effet après une reconnexion à Windows.
-- Lancé **uniquement** si le module est activé, qu'un écran affiche un widget FPS et qu'Afterburner
+- Module actif par défaut, mais lancé **uniquement** si PresentMon est installé, qu'un écran
+  affiche un widget FPS et qu'Afterburner
   ne fournit pas déjà les FPS. Arrêté 5 secondes après la fermeture du widget (session ETW fermée
   proprement, processus lié à PulseDeck par un « job » Windows).
 - Cible : l'application au premier plan si elle affiche des images, sinon la plus active.
