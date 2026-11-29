@@ -109,6 +109,31 @@
     </div>
   </div>
 
+  <div id="launchers" class="ed-modal" hidden>
+    <div class="card ed-modal-card ed-launchers">
+      <h2 style="margin:0 0 6px">Applications lançables depuis les boutons</h2>
+      <p class="muted ed-help">Liste blanche gardée sur ce PC : un bouton ne contient que le nom de l'application,
+        jamais son chemin. Programmes (.exe), raccourcis (.lnk, .url), dossiers ou adresses de lanceurs de jeux
+        (steam://, com.epicgames.launcher://…). Les scripts (.bat, .ps1…) sont refusés.</p>
+      <h3>Déjà ajoutées</h3>
+      <div id="ln-list" class="ed-ln-list"></div>
+      <h3>Ajouter</h3>
+      <div class="ed-ln-add">
+        <input id="ln-search" type="search" placeholder="Rechercher dans le menu Démarrer…" autocomplete="off">
+        <button id="ln-browse" type="button">Parcourir…</button>
+      </div>
+      <div id="ln-start" class="ed-ln-list ed-ln-start"></div>
+      <div class="ed-ln-add">
+        <input id="ln-url" type="text" maxlength="1024" placeholder="ou une adresse : steam://rungameid/252950" autocomplete="off">
+        <button id="ln-url-add" type="button">Ajouter</button>
+      </div>
+      <div class="ed-props-actions">
+        <span class="ed-spacer"></span>
+        <button id="ln-close" type="button" class="primary">Fermer</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast" role="status"></div>
 
   <script src="/static/shared/dom.js"></script>

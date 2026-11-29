@@ -133,6 +133,13 @@ kbd { font-family: var(--font-num); font-size: 11px; padding: 1px 5px; border: 1
 .ed-warn { color: var(--warn); border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--border)); border-radius: 10px; padding: 8px 10px; font-size: 12px; line-height: 1.45; margin: 4px 0; }
 
 /* ------------------------------------------------------- sélecteur icônes */
+.ed-launchers { width: min(640px, 94vw); max-height: 90vh; overflow: auto; }
+.ed-ln-list { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+.ed-ln-start { max-height: 240px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; padding: 4px; }
+.ed-ln-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 4px 6px; border-radius: 6px; }
+.ed-ln-item:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.ed-ln-item small { display: block; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ed-ln-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; margin-bottom: 8px; }
 .ed-modal { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--bg) 75%, transparent); }
 .ed-modal-card { width: min(760px, 92vw); max-height: 82vh; display: flex; flex-direction: column; }
 .ed-modal-head { display: flex; gap: 8px; margin-bottom: 10px; }

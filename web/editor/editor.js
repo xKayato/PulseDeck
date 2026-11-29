@@ -196,6 +196,7 @@
       },
       costOf: (x) => costText(modulesFor(x.type, x.options)),
       extraMetrics,
+      openLaunchers,
       hwError: state.hwError,
       onDelete: () => removeSelected(),
       onDuplicate: () => duplicateSelected(),
@@ -341,6 +342,60 @@
     try { showDiscordStatus(await api("/api/editor/discord/forget", { method: "POST", body: {} })); } catch (e) { toast(e.message); }
   });
   $("btn-discord").addEventListener("click", openDiscord);
+
+  // ------------------------------------------------------- applis lançables
+  let startMenu = [], launcherDone = null;
+  function renderLaunchers(list) {
+    state.meta.launchers = list.map((l) => ({ id: l.id, name: l.name, target: l.target }));
+    $("ln-list").replaceChildren(...(list.length ? list.map((l) => {
+      const del = h("button", { type: "button", text: "Retirer" });
+      del.addEventListener("click", async () => {
+        if (!confirm(`Retirer « ${l.name} » ? Les boutons qui la lancent ne feront plus rien.`)) return;
+        try { renderLaunchers((await api("/api/editor/launchers/remove", { method: "POST", body: { id: l.id } })).launchers); } catch (e) { toast(e.message); }
+      });
+      return h("div.ed-ln-item", null, h("div", null, h("strong", { text: l.name }), h("small", { text: l.target })), del);
+    }) : [h("p.muted.ed-help", { text: "Aucune pour l'instant." })]));
+  }
+  function renderStartMenu() {
+    const q = $("ln-search").value.trim().toLowerCase();
+    const items = startMenu.filter((x) => !q || x.name.toLowerCase().includes(q)).slice(0, 80);
+    $("ln-start").replaceChildren(...items.map((x) => {
+      const add = h("button", { type: "button", text: "Ajouter" });
+      add.addEventListener("click", () => addLauncher(x.name, x.target));
+      return h("div.ed-ln-item", null, h("div", null, h("strong", { text: x.name })), add);
+    }));
+  }
+  async function addLauncher(name, target) {
+    try {
+      const l = await api("/api/editor/launchers", { method: "POST", body: { name, target } });
+      renderLaunchers((await api("/api/editor/launchers")).launchers);
+      toast(`« ${l.name} » ajoutée`);
+      if (launcherDone) { const cb = launcherDone; launcherDone = null; $("launchers").hidden = true; cb(l.id); }
+    } catch (e) { toast(e.message); }
+  }
+  /** Ouvre la gestion des applis ; cb(id) reçoit l'appli ajoutée (pour la sélectionner dans le bouton). */
+  async function openLaunchers(cb) {
+    launcherDone = cb || null;
+    try {
+      const d = await api("/api/editor/launchers");
+      startMenu = d.start_menu || [];
+      renderLaunchers(d.launchers || []);
+      $("ln-search").value = "";
+      renderStartMenu();
+      $("launchers").hidden = false;
+      $("ln-search").focus();
+    } catch (e) { toast(e.message); }
+  }
+  $("ln-search").addEventListener("input", renderStartMenu);
+  $("ln-close").addEventListener("click", () => { $("launchers").hidden = true; launcherDone = null; renderProps(); });
+  $("ln-browse").addEventListener("click", async () => {
+    try {
+      toast("Choisissez le programme dans la fenêtre ouverte sur le PC…");
+      const r = await api("/api/editor/launchers/browse", { method: "POST", body: {} });
+      if (r.path) await addLauncher("", r.path);
+    } catch (e) { toast(e.message); }
+  });
+  $("ln-url-add").addEventListener("click", () => { const v = $("ln-url").value.trim(); if (v) addLauncher("", v).then(() => { $("ln-url").value = ""; }); });
 
   // ------------------------------------------------------------- profils
   function fillProfileForm() {

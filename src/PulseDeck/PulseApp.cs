@@ -51,6 +51,7 @@ namespace PulseDeck
             Discord = new global::PulseDeck.Discord.DiscordRpc(config);
             Scheduler.Register(new DiscordCollector(this, Discord));
             Scheduler.Register(new SelfMonCollector(this));
+            Launchers = new Actions.Launchers(config);
             Actions = new Actions.ActionRunner(this);
             Templates = new TemplateStore();
         }
@@ -60,6 +61,7 @@ namespace PulseDeck
         public AudioCollector Audio { get; }
         public MixerCollector Mixer { get; }
         public Actions.ActionRunner Actions { get; }
+        public Actions.Launchers Launchers { get; }
         public TemplateStore Templates { get; }
 
         public History History { get; }

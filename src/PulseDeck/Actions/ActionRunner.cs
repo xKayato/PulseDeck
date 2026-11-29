@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -8,8 +8,9 @@ using PulseDeck.Media;
 
 namespace PulseDeck.Actions
 {
-    /// <summary>Exécution des actions de boutons. LISTE FERMÉE : aucune action ne peut lancer un programme,
-    /// un script ou une commande shell.</summary>
+    /// <summary>Exécution des actions de boutons. LISTE FERMÉE : aucune action ne peut exécuter une commande
+    /// ou un script. Seule exception encadrée : « app.launch » ouvre une application de la liste blanche
+    /// définie sur le PC (Launchers) — le bouton ne contient qu'un identifiant, jamais un chemin.</summary>
     public sealed class ActionRunner
     {
         public static readonly string[] Kinds =
@@ -21,6 +22,7 @@ namespace PulseDeck.Actions
             "audio.app_mute", "audio.app_volume",
             "discord.toggle_mute", "discord.toggle_deafen",
             "ui.switch_template", "ui.switch_theme",
+            "app.launch",
             "macro",
         };
 
@@ -52,6 +54,9 @@ namespace PulseDeck.Actions
                     break;
                 case "macro":
                     ValidateMacro(action);
+                    break;
+                case "app.launch":
+                    if (!Launchers.IsValidId(action.Str("launcher"))) throw new ArgumentException("application à lancer invalide");
                     break;
             }
         }
@@ -145,6 +150,9 @@ namespace PulseDeck.Actions
                 case "ui.switch_template":
                 case "ui.switch_theme":
                     result["client"] = true; // exécutée par le navigateur
+                    break;
+                case "app.launch":
+                    result["launched"] = _app.Launchers.Launch(action.Str("launcher"));
                     break;
             }
             _app.Audio.Invalidate();

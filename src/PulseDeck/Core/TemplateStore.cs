@@ -253,7 +253,7 @@ namespace PulseDeck.Core
                 return r;
             }
             if (a.Get("keys") is List<object> keys) r["keys"] = Keyboard.Validate(keys.OfType<string>()).Cast<object>().ToList();
-            foreach (var key in new[] { "process", "theme", "template" })
+            foreach (var key in new[] { "process", "theme", "template", "launcher", "scene", "input" })
             {
                 var v = Text(a.Str(key), 64);
                 if (v != null) r[key] = v;

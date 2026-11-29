@@ -213,6 +213,8 @@ namespace PulseDeck.Core
                 sec.Remove("pin");
                 sec.Remove("tls_password");
                 copy.Remove("discord"); // secret et jetons Discord : jamais renvoyés
+                copy.Remove("launchers"); // chemins locaux : éditeur du PC uniquement
+                copy.Remove("obs"); // mot de passe obs-websocket
                 return copy;
             }
         }

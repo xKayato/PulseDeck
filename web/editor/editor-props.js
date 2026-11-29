@@ -39,6 +39,7 @@
     "discord.toggle_deafen": "Discord : couper / rétablir mon casque",
     "ui.switch_template": "Changer de profil",
     "macro": "Macro (suite d'actions)",
+    "app.launch": "Lancer une application",
   };
   const THEME_LABELS = { dark: "Sombre", light: "Clair", oled: "OLED", neon: "Néon", cyberpunk: "Cyberpunk" };
   const MODIFIERS = ["ctrl", "shift", "alt", "win"];
@@ -351,6 +352,16 @@
         root.appendChild(h("p.ed-help.muted", null, "Liste blanche : lettres et chiffres uniquement avec Ctrl, Alt ou Win. ",
           "F13 à F24 sont idéales : aucun conflit avec les jeux. ",
           "Si un jeu tourne en administrateur, Windows bloque les touches simulées : préférez une action audio/média."));
+        break;
+      }
+      case "app.launch": {
+        const list = env.meta.launchers || [];
+        root.appendChild(field("Application", select([["", list.length ? "(choisir)" : "(aucune : ajoutez-en une)"]].concat(list.map((l) => [l.id, l.name])),
+          a.launcher || "", (v) => { a.launcher = v || undefined; change(); })));
+        const manage = h("button", { type: "button", text: "Gérer les applications…" });
+        manage.addEventListener("click", () => env.openLaunchers && env.openLaunchers((id) => { a.launcher = id; change(true); }));
+        root.appendChild(manage);
+        root.appendChild(h("p.ed-help.muted", { text: "La liste reste sur ce PC : le téléphone envoie seulement « lancer telle appli »." }));
         break;
       }
       case "audio.app_mute":

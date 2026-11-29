@@ -63,6 +63,15 @@ namespace PulseDeck.Net
             // Éditeur HUD : 127.0.0.1 uniquement
             Get("/api/editor/meta", EditorMeta);
             Get("/api/editor/pairing", EditorPairing);
+            Get("/api/editor/launchers", LaunchersList);
+            Post("/api/editor/launchers", LaunchersAdd);
+            _exact["POST /api/editor/launchers/browse"] = LaunchersBrowse;
+            Post("/api/editor/launchers/remove", req =>
+            {
+                RequireEditor(req);
+                _app.Launchers.Remove(req.BodyJson().Str("id"));
+                return HttpResponse.JsonBody(new JObj { ["launchers"] = _app.Launchers.List().Cast<object>().ToList() });
+            });
             Get("/api/editor/hwinfo", req =>
             {
                 RequireEditor(req);
@@ -325,7 +334,66 @@ namespace PulseDeck.Net
                 ["template"] = t,
                 ["theme"] = t.Str("theme") ?? _app.Config.GetString("dashboard.theme", "dark"),
                 ["templates"] = _templates.List().Cast<object>().ToList(),
+                ["launchers"] = _app.Launchers.List().Select(l => (object)new JObj { ["id"] = l.Str("id"), ["name"] = l.Str("name"), ["target"] = l.Str("target") }).ToList(),
             });
+        }
+
+        // ------------------------------------------------------------ lanceurs
+        private HttpResponse LaunchersList(HttpRequest req)
+        {
+            RequireEditor(req);
+            return HttpResponse.JsonBody(new JObj
+            {
+                ["launchers"] = _app.Launchers.List().Cast<object>().ToList(),
+                ["start_menu"] = Actions.Launchers.StartMenu().Cast<object>().ToList(),
+            });
+        }
+
+        private HttpResponse LaunchersAdd(HttpRequest req)
+        {
+            RequireEditor(req);
+            var body = req.BodyJson();
+            try { return HttpResponse.JsonBody(_app.Launchers.Add(body.Str("name"), body.Str("target"))); }
+            catch (ArgumentException ex) { throw new HttpError(400, ex.Message); }
+        }
+
+        private static int _browsing;
+
+        /// <summary>Boîte « Parcourir » affichée SUR LE PC (l'éditeur n'est accessible qu'en local).</summary>
+        private async Task<HttpResponse> LaunchersBrowse(HttpRequest req)
+        {
+            RequireEditor(req);
+            if (System.Threading.Interlocked.Exchange(ref _browsing, 1) == 1) throw new HttpError(409, "une fenêtre de sélection est déjà ouverte");
+            try
+            {
+                var tcs = new TaskCompletionSource<string>();
+                var t = new System.Threading.Thread(() =>
+                {
+                    try
+                    {
+                        using (var owner = new System.Windows.Forms.Form { TopMost = true, ShowInTaskbar = false, Width = 0, Height = 0, StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen })
+                        using (var dlg = new System.Windows.Forms.OpenFileDialog
+                        {
+                            Title = "PulseDeck — application à lancer depuis un bouton",
+                            Filter = "Programmes et raccourcis (*.exe;*.lnk;*.url)|*.exe;*.lnk;*.url",
+                            DereferenceLinks = false,
+                            CheckFileExists = true,
+                        })
+                        {
+                            owner.Show();
+                            owner.Activate();
+                            tcs.TrySetResult(dlg.ShowDialog(owner) == System.Windows.Forms.DialogResult.OK ? dlg.FileName : null);
+                        }
+                    }
+                    catch (Exception ex) { tcs.TrySetException(ex); }
+                });
+                t.SetApartmentState(System.Threading.ApartmentState.STA);
+                t.IsBackground = true;
+                t.Start();
+                string path = await tcs.Task.ConfigureAwait(false);
+                return HttpResponse.JsonBody(new JObj { ["path"] = path });
+            }
+            finally { System.Threading.Interlocked.Exchange(ref _browsing, 0); }
         }
 
         // ------------------------------------------------------------- éditeur
