@@ -11,8 +11,19 @@
     const subEl = h("div.w-sub", { hidden: true });
     const body = h("div.w-body");
     const el = h("section.w", { "aria-label": title || w.type }, titleEl, subEl, body);
+    if (compactObserver) compactObserver.observe(el);
     return { el, body, titleEl, subEl };
   }
+
+  /** Case trop basse pour empiler titre, sous-titre et valeur : la valeur passe à droite du titre
+   *  (sinon elle serait rognée, voire invisible). Un seul observateur pour tous les widgets. */
+  const compactObserver = "ResizeObserver" in global ? new ResizeObserver((entries) => {
+    for (const e of entries) {
+      const el = e.target;
+      if (!el.querySelector(".w-body > .big")) { el.classList.remove("compact"); continue; }
+      el.classList.toggle("compact", e.contentRect.height < 64);
+    }
+  }) : null;
 
   /** Sous-titre « composant mesuré » (option subtitle : auto / none / texte libre). */
   const subtitle = (subEl, o, key) => global.WidgetStyle.subtitle(subEl, o, key);

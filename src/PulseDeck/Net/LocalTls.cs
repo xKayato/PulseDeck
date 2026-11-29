@@ -109,6 +109,28 @@ namespace PulseDeck.Net
             return _inner.ReadAsync(buffer, offset, count, ct);
         }
 
+        // SslStream (.NET Framework) utilise Begin/End sur le flux sous-jacent. L'implémentation par défaut
+        // de Stream sérialise lecture ET écriture sur un même verrou : une lecture en attente bloquerait
+        // tout envoi (WebSocket coupé au bout de 2 s). On délègue donc directement au NetworkStream.
+        public override IAsyncResult BeginRead(byte[] buffer, int offset, int count, AsyncCallback callback, object state)
+        {
+            if (_first < 0 || count <= 0) return _inner.BeginRead(buffer, offset, count, callback, state);
+            buffer[offset] = (byte)_first;
+            _first = -1;
+            var tcs = new System.Threading.Tasks.TaskCompletionSource<int>(state);
+            tcs.SetResult(1);
+            callback?.Invoke(tcs.Task);
+            return tcs.Task;
+        }
+
+        public override int EndRead(IAsyncResult asyncResult) =>
+            asyncResult is System.Threading.Tasks.Task<int> t ? t.Result : _inner.EndRead(asyncResult);
+
+        public override IAsyncResult BeginWrite(byte[] buffer, int offset, int count, AsyncCallback callback, object state) =>
+            _inner.BeginWrite(buffer, offset, count, callback, state);
+
+        public override void EndWrite(IAsyncResult asyncResult) => _inner.EndWrite(asyncResult);
+
         public override void Write(byte[] buffer, int offset, int count) => _inner.Write(buffer, offset, count);
         public override System.Threading.Tasks.Task WriteAsync(byte[] buffer, int offset, int count, System.Threading.CancellationToken ct) => _inner.WriteAsync(buffer, offset, count, ct);
         public override void Flush() => _inner.Flush();
