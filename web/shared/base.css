@@ -1,0 +1,65 @@
+/* PulseDeck — styles de base (les thèmes complets arrivent au jalon 3) */
+:root {
+  --bg: #0f1115;
+  --surface: #181b22;
+  --text: #e6e8ee;
+  --muted: #8a90a0;
+  --accent: #4f8cff;
+  --ok: #2ecc71;
+  --warn: #f5a623;
+  --crit: #ff4d4f;
+  --radius: 14px;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.center {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 16px;
+}
+
+.card {
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: 20px 24px;
+  min-width: min(320px, 100%);
+}
+
+.muted { color: var(--muted); }
+.big { font-size: clamp(2rem, 8vw, 4rem); font-variant-numeric: tabular-nums; font-weight: 600; }
+
+input, button {
+  font: inherit;
+  border-radius: 10px;
+  border: 1px solid #2a2f3a;
+  background: #11141a;
+  color: var(--text);
+  padding: 12px 14px;
+}
+button { background: var(--accent); border-color: transparent; color: #fff; cursor: pointer; }
+button:active { transform: scale(0.98); }
+
+.pin-input { letter-spacing: 0.5em; text-align: center; font-size: 1.6rem; width: 100%; }
+.error { color: var(--crit); min-height: 1.2em; }
+
+.status-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+.status-dot.open { background: var(--ok); }
+.status-dot.connecting { background: var(--warn); }
+.status-dot.closed { background: var(--crit); }
+
+[hidden] { display: none !important; }

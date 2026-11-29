@@ -1,0 +1,39 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# --- Environnements virtuels ---
+venv/
+.venv/
+env/
+
+# --- Logs ---
+*.log
+logs/
+
+# --- Configuration locale & secrets (JAMAIS commités) ---
+config.local.json
+*.local.json
+secrets*.json
+token*.txt
+pin*.txt
+.env
+.env.*
+
+# --- Binaires tiers téléchargés par install.ps1 ---
+vendor/presentmon/*.exe
+
+# --- OS / éditeurs ---
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/
+*.swp
+
+# --- Outils locaux ---
+.claude/settings.local.json

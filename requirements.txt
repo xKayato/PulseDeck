@@ -1,0 +1,28 @@
+# PulseDeck — Windows 10/11, Python 3.11+
+# Versions figées et testées (Python 3.12, Windows 11).
+
+# Serveur web + WebSocket
+aiohttp==3.14.5
+
+# Capteurs (100 % user-mode, aucun pilote kernel)
+psutil==7.2.2
+nvidia-ml-py==13.615.71
+pywin32==312
+
+# Systray
+pystray==0.19.5
+pillow==13.0.0
+
+# Audio natif (Core Audio) : mute micro, volume par application
+pycaw==20260927
+comtypes==1.5.0
+
+# QR Code (SVG pur Python)
+segno==1.6.6
+
+# Contrôle média Windows (SMTC)
+winrt-runtime==4.2.1
+winrt-Windows.Foundation==4!10.0.28000.2957
+winrt-Windows.Foundation.Collections==4!10.0.28000.2957
+winrt-Windows.Media.Control==4!10.0.28000.2957
+winrt-Windows.Storage.Streams==4!10.0.28000.2957

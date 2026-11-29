@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f1115">
+  <title>PulseDeck</title>
+  <link rel="stylesheet" href="/static/shared/base.css">
+</head>
+<body>
+  <!-- Écran PIN (affiché si le téléphone n'est pas encore appairé) -->
+  <section id="login" class="center" hidden>
+    <form id="login-form" class="card">
+      <h1>PulseDeck</h1>
+      <p class="muted">Saisissez le code PIN affiché sur le PC<br>(ou scannez le QR Code).</p>
+      <input id="pin" class="pin-input" inputmode="numeric" autocomplete="one-time-code"
+             pattern="[0-9]*" maxlength="6" required aria-label="Code PIN">
+      <p id="login-error" class="error" role="alert"></p>
+      <button type="submit" style="width:100%">Connexion</button>
+    </form>
+  </section>
+
+  <!-- Dashboard (squelette du jalon 1 : l'interface complète arrive au jalon 3) -->
+  <section id="app" class="center" hidden>
+    <div class="card">
+      <p><span id="ws-dot" class="status-dot"></span> <span id="ws-state" class="muted">…</span></p>
+      <div id="clock" class="big">--:--:--</div>
+      <div id="date" class="muted">--</div>
+    </div>
+  </section>
+
+  <script src="/static/shared/ws-client.js"></script>
+  <script src="/static/dashboard/dashboard.js"></script>
+</body>
+</html>
