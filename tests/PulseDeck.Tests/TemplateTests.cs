@@ -17,10 +17,10 @@ namespace PulseDeck.Tests
                 "\"widgets\":[{\"type\":\"gauge\",\"x\":50,\"y\":50,\"w\":99,\"h\":99,\"options\":{\"metric\":\"cpu.temp\",\"evil\":\"<x>\"}}]}"));
             Assert.Equal("ab", t.Str("name"));
             Assert.Equal("dark", t.Str("theme"));
-            Assert.Equal(24L, t.Obj("grid")["columns"]);
+            Assert.Equal((long)TemplateStore.MaxGrid, t.Obj("grid")["columns"]);
             Assert.Equal(1L, t.Obj("grid")["rows"]);
             var w = (JObj)((List<object>)t["widgets"])[0];
-            Assert.Equal(23L, w["x"]);
+            Assert.Equal((long)TemplateStore.MaxGrid - 1, w["x"]); // x=50 ramené dans la grille
             Assert.Equal(0L, w["y"]);
             Assert.Equal(1L, w["w"]);
             Assert.Equal(1L, w["h"]);
