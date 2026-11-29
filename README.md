@@ -112,11 +112,11 @@ processus supplémentaire, aucune connexion réseau : les données passent en in
 
 - **Plein écran** : bouton en haut à droite, ou *Ajouter à l'écran d'accueil* (iOS : Partager →
   Sur l'écran d'accueil). Le bouton ⌃ masque la barre ; un double-toucher la fait réapparaître.
-- **Anti-veille** (icône soleil) : utilise l'API *Screen Wake Lock* quand le navigateur l'autorise.
-  Cette API exige un contexte sécurisé (HTTPS), ce qui n'est pas le cas de l'adresse `http://` du
-  réseau local. PulseDeck bascule alors sur un mode de compatibilité : une vidéo muette générée
-  localement et lue en boucle. Si l'écran s'éteint quand même, allongez le délai de mise en veille
-  du téléphone.
+- **Anti-veille** (icône soleil) : utilise l'API *Screen Wake Lock*, que les navigateurs
+  n'autorisent qu'en HTTPS. Depuis l'adresse `http://`, PulseDeck propose de rouvrir la page en
+  `https://` (même port, certificat créé localement par le PC). La première fois, le navigateur
+  affiche un avertissement : *Avancé* → *Accepter le risque et poursuivre*. Si vous refusez,
+  un mode de compatibilité (vidéo muette lue en boucle) est tenté.
 - **Thème** : propre à chaque écran (mémorisé sur l'appareil).
 - **Profils** : liste déroulante en haut.
 

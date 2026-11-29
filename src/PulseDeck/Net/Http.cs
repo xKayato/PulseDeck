@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -24,6 +24,7 @@ namespace PulseDeck.Net
         public string Path;
         public string Version;
         public IPAddress Remote;
+        public bool Https;
         public Dictionary<string, string> Query = new Dictionary<string, string>(StringComparer.Ordinal);
         public Dictionary<string, string> Headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         public byte[] Body = new byte[0];

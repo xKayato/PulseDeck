@@ -33,10 +33,15 @@ PulseDeck expose un serveur HTTP/WebSocket **sur le réseau local uniquement**.
 
 ## Limites connues
 
-- Le trafic local est en HTTP clair (pas de TLS). Sur un Wi-Fi partagé ou public, un attaquant qui
-  écoute le réseau peut intercepter le token. **N'utilisez PulseDeck que sur un réseau de
-  confiance.** Le token et le PIN peuvent être régénérés depuis la barre des tâches (Sécurité →
-  Nouveau PIN et token), ce qui déconnecte immédiatement tous les écrans.
+- Le trafic local est en HTTP clair par défaut. Le même port accepte aussi HTTPS, avec un certificat
+  auto-signé généré sur le PC (`tls.pfx` dans le dossier de configuration, clé RSA 2048, jamais
+  partagée) ; il sert surtout à l'anti-veille, que les navigateurs n'autorisent qu'en HTTPS. Un
+  certificat auto-signé chiffre le trafic mais n'authentifie pas le PC : le navigateur affiche un
+  avertissement la première fois. Sur un Wi-Fi partagé ou public, un attaquant qui écoute le réseau
+  peut intercepter le token en HTTP. **N'utilisez PulseDeck que sur un réseau de confiance.** Le
+  token et le PIN peuvent être régénérés depuis la barre des tâches (Sécurité → Nouveau PIN et
+  token), ce qui déconnecte immédiatement tous les écrans. HTTPS peut être désactivé avec
+  `"server": { "https": false }` dans `config.local.json`.
 - Le QR Code d'appairage contient le token : ne le partagez pas et ne le publiez pas en capture
   d'écran.
 - Un logiciel déjà exécuté sur le PC avec les droits de l'utilisateur peut lire le token. C'est

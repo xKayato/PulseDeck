@@ -1,9 +1,12 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Net;
+using System.Net.Security;
 using System.Net.Sockets;
+using System.Security.Authentication;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -28,6 +31,9 @@ namespace PulseDeck.Net
         private readonly List<TcpListener> _listeners = new List<TcpListener>();
         private readonly CancellationTokenSource _cts = new CancellationTokenSource();
         private int _connections;
+
+        /// <summary>Certificat local : si défini, le même port accepte aussi HTTPS (détection du 1er octet).</summary>
+        public X509Certificate2 Certificate;
 
         public int ActiveConnections => _connections;
         public long RequestsServed;
@@ -97,7 +103,8 @@ namespace PulseDeck.Net
                 _ = Task.Run(async () =>
                 {
                     try { await HandleConnection(client, remote).ConfigureAwait(false); }
-                    catch (Exception ex) when (ex is IOException || ex is ObjectDisposedException || ex is SocketException || ex is OperationCanceledException) { }
+                    catch (Exception ex) when (ex is IOException || ex is ObjectDisposedException || ex is SocketException || ex is OperationCanceledException
+                        || ex is System.Security.Authentication.AuthenticationException) { } // certificat refusé par le navigateur : normal
                     catch (Exception ex) { Log.Error("Erreur connexion HTTP", ex); }
                     finally
                     {
@@ -111,7 +118,24 @@ namespace PulseDeck.Net
         private async Task HandleConnection(TcpClient client, IPAddress remote)
         {
             client.NoDelay = true;
-            var stream = client.GetStream();
+            var net = client.GetStream();
+            Stream stream;
+            bool https = false;
+            // Détection HTTP / TLS : un ClientHello TLS commence toujours par 0x16.
+            var first = new byte[1];
+            using (var timeout = new CancellationTokenSource(FirstRequestTimeout))
+            using (timeout.Token.Register(() => client.Close()))
+            {
+                if (await net.ReadAsync(first, 0, 1).ConfigureAwait(false) != 1) return;
+                if (first[0] == 0x16 && Certificate != null)
+                {
+                    var ssl = new SslStream(new ReplayStream(net, first[0]), false);
+                    await ssl.AuthenticateAsServerAsync(Certificate, false, SslProtocols.Tls12, false).ConfigureAwait(false);
+                    stream = ssl;
+                    https = true;
+                }
+                else stream = new ReplayStream(net, first[0]);
+            }
             var reader = new ConnReader(stream);
             for (int n = 0; n < MaxRequestsPerConnection; n++)
             {
@@ -122,7 +146,7 @@ namespace PulseDeck.Net
                     // NetworkStream (.NET Framework) ignore les jetons : on ferme le socket à l'expiration.
                     using (timeout.Token.Register(() => client.Close()))
                     {
-                        try { req = await ReadRequest(reader, remote).ConfigureAwait(false); }
+                        try { req = await ReadRequest(reader, remote).ConfigureAwait(false); if (req != null) req.Https = https; }
                         catch (HttpError err)
                         {
                             await Write(stream, HttpResponse.Text(err.Status, err.Message), false).ConfigureAwait(false);

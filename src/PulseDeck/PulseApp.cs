@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -96,6 +96,16 @@ namespace PulseDeck
             var routes = new Routes(this);
             _server = new HttpServer(routes.Dispatch, Routes.Decorate);
             var hosts = NetInfo.BindAddresses(Config.Get("server.bind") ?? "auto");
+            if (Config.GetBool("server.https", true))
+            {
+                // Même port en HTTP et HTTPS : HTTPS donne un « contexte sécurisé » (anti-veille natif sur Firefox/Chrome)
+                try
+                {
+                    var ips = hosts.Contains("0.0.0.0") ? NetInfo.PrivateIPv4Addresses() : hosts.ToList();
+                    _server.Certificate = LocalTls.LoadOrCreate(Config, ips);
+                }
+                catch (Exception ex) { Log.Warn("HTTPS local indisponible : " + ex.Message); }
+            }
             BoundAddresses = _server.Start(hosts, Port);
             if (BoundAddresses.Count == 0)
                 throw new InvalidOperationException($"Aucune interface disponible sur le port {Port} (déjà utilisé ?)");
@@ -103,6 +113,8 @@ namespace PulseDeck
             var lan = BoundAddresses.FirstOrDefault(h => h != "127.0.0.1");
             if (lan != null) Log.Info($"Dashboard téléphone : http://{lan}:{Port}/dashboard");
         }
+
+        public bool HttpsEnabled => _server?.Certificate != null;
 
         public string LocalUrl(string page = "/dashboard") =>
             $"http://127.0.0.1:{Port}/auth?token={Uri.EscapeDataString(Config.Token)}&next={Uri.EscapeDataString(page)}";

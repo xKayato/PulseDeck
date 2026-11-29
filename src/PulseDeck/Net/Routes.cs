@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -44,6 +44,7 @@ namespace PulseDeck.Net
             {
                 ["authenticated"] = _app.IsAuthenticated(req),
                 ["local"] = Security.IsLoopback(req.Remote),
+                ["https"] = _app.HttpsEnabled,
             }));
             Get("/api/status", Status);
             Post("/api/pause", Pause);

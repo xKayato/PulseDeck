@@ -40,14 +40,17 @@ namespace PulseDeck.NativeDeck
 
         public string TemplateId => _tpl?.Str("id");
 
-        public DeckForm(PulseApp app, Screen screen, string templateId)
+        private Screen _screen;
+        private bool _windowed;
+
+        public DeckForm(PulseApp app, Screen screen, string templateId, bool windowed = false)
         {
             _app = app;
+            _screen = screen;
             Text = "PulseDeck";
-            FormBorderStyle = FormBorderStyle.None;
             StartPosition = FormStartPosition.Manual;
-            Bounds = screen.Bounds;
-            ShowInTaskbar = false;
+            MinimumSize = new Size(320, 200);
+            SetWindowed(windowed);
             KeyPreview = true;
             DoubleBuffered = true;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
@@ -70,6 +73,53 @@ namespace PulseDeck.NativeDeck
             LoadTemplate(templateId);
             _app.Hub.AddLocal(_sub);
             Sync();
+        }
+
+        // ------------------------------------------------- plein écran / fenêtre flottante
+        /// <summary>Plein écran sur le moniteur choisi, ou fenêtre flottante redimensionnable
+        /// (position et taille mémorisées).</summary>
+        public void SetWindowed(bool windowed)
+        {
+            _windowed = windowed;
+            if (windowed)
+            {
+                FormBorderStyle = FormBorderStyle.Sizable;
+                ShowInTaskbar = true;
+                var saved = ParseBounds(_app.Config.GetString("native.window_bounds", ""));
+                var area = _screen.WorkingArea;
+                Bounds = saved.HasValue && Screen.AllScreens.Any(s => s.WorkingArea.IntersectsWith(saved.Value))
+                    ? saved.Value
+                    : new Rectangle(area.X + area.Width / 4, area.Y + area.Height / 4, Math.Max(640, area.Width / 2), Math.Max(300, area.Height / 2));
+            }
+            else
+            {
+                FormBorderStyle = FormBorderStyle.None;
+                ShowInTaskbar = false;
+                Bounds = _screen.Bounds;
+            }
+            _app.Config.Set("native.mode", windowed ? "window" : "fullscreen");
+            Invalidate();
+        }
+
+        private static Rectangle? ParseBounds(string s)
+        {
+            var p = (s ?? "").Split(',');
+            if (p.Length != 4) return null;
+            if (int.TryParse(p[0], out int x) && int.TryParse(p[1], out int y) && int.TryParse(p[2], out int w) && int.TryParse(p[3], out int h) && w >= 320 && h >= 200)
+                return new Rectangle(x, y, w, h);
+            return null;
+        }
+
+        private void SaveBounds()
+        {
+            if (_windowed && WindowState == FormWindowState.Normal)
+                _app.Config.Set("native.window_bounds", $"{Left},{Top},{Width},{Height}");
+        }
+
+        protected override void OnResizeEnd(EventArgs e)
+        {
+            base.OnResizeEnd(e);
+            SaveBounds();
         }
 
         // ---------------------------------------------------------------- profils
@@ -205,6 +255,7 @@ namespace PulseDeck.NativeDeck
                     themes.DropDownItems.Add(new ToolStripMenuItem(names[n], null, (a, b) => SetTheme(id)) { Checked = _app.Config.GetString("native.theme", "") == n });
                 }
                 menu.Items.Add(themes);
+                menu.Items.Add(new ToolStripMenuItem(_windowed ? "Plein écran (F11)" : "Fenêtre flottante (F11)", null, (a, b) => SetWindowed(!_windowed)));
                 menu.Items.Add(new ToolStripMenuItem("Toujours au premier plan", null, (a, b) => { TopMost = !TopMost; _app.Config.Set("native.topmost", TopMost); }) { Checked = TopMost });
                 menu.Items.Add(new ToolStripSeparator());
                 menu.Items.Add("Fermer (Échap)", null, (a, b) => Close());
@@ -224,6 +275,7 @@ namespace PulseDeck.NativeDeck
         protected override void OnKeyDown(KeyEventArgs e)
         {
             if (e.KeyCode == Keys.Escape) Close();
+            else if (e.KeyCode == Keys.F11) SetWindowed(!_windowed);
             else if (e.KeyCode == Keys.Right) Switch(1);
             else if (e.KeyCode == Keys.Left) Switch(-1);
             base.OnKeyDown(e);
@@ -870,6 +922,7 @@ namespace PulseDeck.NativeDeck
         // ------------------------------------------------------------- fermeture
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
+            SaveBounds();
             _tick.Stop();
             _app.Hub.RemoveLocal(_sub);
             _thumb?.Dispose();

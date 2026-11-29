@@ -210,6 +210,7 @@ namespace PulseDeck.Core
                 var sec = copy.Obj("security");
                 sec.Remove("token");
                 sec.Remove("pin");
+                sec.Remove("tls_password");
                 copy.Remove("discord"); // secret et jetons Discord : jamais renvoyés
                 return copy;
             }

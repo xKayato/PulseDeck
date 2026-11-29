@@ -89,8 +89,12 @@ namespace PulseDeck.Tray
             {
                 var screen = sc;
                 string label = $"Écran {n++} — {sc.Bounds.Width}×{sc.Bounds.Height}" + (sc.Primary ? " (principal)" : "");
-                root.DropDownItems.Add(new ToolStripMenuItem(label, null, (s, e) => OpenDeck(screen)) { Checked = current == sc.DeviceName });
+                root.DropDownItems.Add(new ToolStripMenuItem("Plein écran : " + label, null, (s, e) => OpenDeck(screen, windowed: false))
+                { Checked = current == sc.DeviceName && _app.Config.GetString("native.mode", "fullscreen") != "window" });
             }
+            root.DropDownItems.Add(new ToolStripMenuItem("Fenêtre flottante (déplaçable, redimensionnable)", null, (s, e) =>
+                OpenDeck(Screen.FromPoint(Cursor.Position), windowed: true))
+            { Checked = current != null && _app.Config.GetString("native.mode", "fullscreen") == "window" });
             root.DropDownItems.Add(new ToolStripSeparator());
             var close = new ToolStripMenuItem("Fermer la fenêtre native", null, (s, e) => CloseDeck()) { Enabled = current != null };
             root.DropDownItems.Add(close);
@@ -99,11 +103,11 @@ namespace PulseDeck.Tray
             { Checked = _app.Config.GetBool("native.open", false) });
         }
 
-        private void OpenDeck(Screen screen)
+        private void OpenDeck(Screen screen, bool windowed)
         {
             CloseDeck(remember: false);
             _app.Config.Set("native.screen", screen.DeviceName);
-            _deck = new NativeDeck.DeckForm(_app, screen, _app.Config.GetString("native.template", null));
+            _deck = new NativeDeck.DeckForm(_app, screen, _app.Config.GetString("native.template", null), windowed);
             _deck.FormClosed += (s, e) => { if (ReferenceEquals(s, _deck)) _deck = null; };
             _deck.Show();
             _app.Config.Set("native.open", true);
@@ -121,8 +125,9 @@ namespace PulseDeck.Tray
         {
             if (!_app.Config.GetBool("native.open", false)) return;
             string name = _app.Config.GetString("native.screen", "");
-            var screen = Screen.AllScreens.FirstOrDefault(s => s.DeviceName == name);
-            if (screen != null) OpenDeck(screen);
+            var screen = Screen.AllScreens.FirstOrDefault(s => s.DeviceName == name) ?? Screen.PrimaryScreen;
+            bool windowed = _app.Config.GetString("native.mode", "fullscreen") == "window";
+            if (screen != null && (windowed || screen.DeviceName == name)) OpenDeck(screen, windowed);
         }
 
         private void UpdateTooltip(int clients)

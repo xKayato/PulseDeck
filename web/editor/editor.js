@@ -226,7 +226,11 @@
 
   function removeSelected() {
     if (!state.selected) return;
-    state.tpl.widgets = state.tpl.widgets.filter((w) => w.id !== state.selected);
+    const w = state.tpl.widgets.find((x) => x.id === state.selected);
+    const name = (Props.TYPE_INFO[w && w.type] || {}).label || "widget";
+    const label = w && w.options && w.options.label ? ` « ${w.options.label} »` : "";
+    if (!confirm(`Supprimer le widget ${name}${label} ?\n(Ctrl+Z n'existe pas : fermez sans enregistrer pour annuler.)`)) return;
+    state.tpl.widgets = state.tpl.widgets.filter((x) => x.id !== state.selected);
     state.selected = null;
     setDirty(true);
     renderCanvas();
@@ -601,13 +605,17 @@
     $("file-import").addEventListener("change", (e) => { importTemplate(e.target.files[0]); e.target.value = ""; });
     $("btn-delete").addEventListener("click", deleteTemplate);
     $("btn-default").addEventListener("click", setDefault);
-    $("canvas").addEventListener("pointerdown", (e) => { if (e.target.closest(".ed-item") === null) select(null); });
+    $("canvas").addEventListener("pointerdown", (e) => {
+      // Cliquer sur le canevas quitte le champ en cours de saisie : Suppr, flèches et Ctrl+D agissent sur le widget
+      if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+      if (e.target.closest(".ed-item") === null) select(null);
+    });
 
     document.addEventListener("keydown", (e) => {
       const typing = /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName);
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); save(); return; }
       if (typing) return;
-      if ((e.key === "Delete" || e.key === "Backspace") && state.selected) { e.preventDefault(); removeSelected(); }
+      if (e.key === "Delete" && state.selected) { e.preventDefault(); removeSelected(); }
       if (e.key === "Escape") { $("icon-picker").hidden = true; select(null); }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d" && state.selected) { e.preventDefault(); duplicateSelected(); }
       // flèches : déplacement fin du widget sélectionné

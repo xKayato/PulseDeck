@@ -115,7 +115,14 @@ body.chrome-hidden .grid { padding-top: 8px; }
 @keyframes slide-in-right { from { opacity: .3; transform: translateX(-40px); } to { opacity: 1; transform: none; } }
 .grid { touch-action: pan-y; }
 
-.w-body { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; }
+/* Le corps du widget sert de référence de taille : les grands chiffres s'adaptent à LA CASE
+   (et non à l'écran), ce qui évite qu'ils débordent sur le titre ou le sous-titre. */
+.w-body {
+  flex: 1; min-height: 0; min-width: 0;
+  display: flex; flex-direction: column; justify-content: center; justify-content: safe center;
+  container-type: size;
+  overflow: hidden;
+}
 .num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
 .unit { font-size: .55em; color: var(--muted); margin-left: 2px; font-weight: 500; }
 .na { color: var(--muted); }
@@ -144,7 +151,7 @@ body.chrome-hidden .grid { padding-top: 8px; }
 .w.state-crit .g-value { fill: var(--crit); }
 
 /* ------------------------------------------------------------- valeur simple */
-.big { font-size: clamp(22px, 7vmin, 56px); font-weight: 700; line-height: 1.05; }
+.big { font-size: clamp(22px, 7vmin, 56px); font-size: clamp(11px, min(78cqh, 26cqw), 56px); font-weight: 700; line-height: 1.05; white-space: nowrap; }
 .sub { font-size: 12px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* -------------------------------------------------------------------- cartes */
@@ -167,11 +174,11 @@ body.chrome-hidden .grid { padding-top: 8px; }
 .legend i { width: 10px; height: 3px; border-radius: 2px; display: inline-block; }
 
 /* ----------------------------------------------------------------- horloge */
-.clock-time { font-size: clamp(28px, 10vmin, 80px); font-weight: 700; letter-spacing: -.02em; }
+.clock-time { font-size: clamp(28px, 10vmin, 80px); font-size: clamp(12px, min(62cqh, 22cqw), 80px); font-weight: 700; letter-spacing: -.02em; white-space: nowrap; line-height: 1.05; }
 .clock-date { font-size: 12px; color: var(--muted); text-transform: capitalize; }
 
 /* ---------------------------------------------------------------------- FPS */
-.fps-main { font-size: clamp(30px, 11vmin, 84px); font-weight: 800; line-height: 1; }
+.fps-main { font-size: clamp(30px, 11vmin, 84px); font-size: clamp(12px, min(55cqh, 34cqw), 84px); font-weight: 800; line-height: 1; }
 .fps-low { font-size: 12px; color: var(--muted); margin-top: 6px; }
 .fps-low b { color: var(--text); font-family: var(--font-num); }
 

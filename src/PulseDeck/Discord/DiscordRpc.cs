@@ -55,21 +55,57 @@ namespace PulseDeck.Discord
         public bool Authorized => !string.IsNullOrEmpty(_config.GetString("discord.refresh_token", ""));
 
         // ---------------------------------------------------------- connexion
-        /// <summary>Connexion + authentification avec le jeton enregistré (sans fenêtre Discord).</summary>
+        private readonly SemaphoreSlim _connectLock = new SemaphoreSlim(1, 1);
+        private int _disconnectGeneration;
+
+        /// <summary>Connexion + authentification avec le jeton enregistré (sans fenêtre Discord).
+        /// Une seule tentative à la fois ; une tentative ratée referme proprement le canal.</summary>
         public async Task EnsureConnectedAsync()
         {
+            CancelScheduledDisconnect();
             if (Connected) return;
             if (!Configured) throw new InvalidOperationException("Discord non configuré (éditeur → Discord)");
             if (!Authorized) throw new InvalidOperationException("Discord non autorisé (éditeur → Discord → Connecter)");
-            await ConnectPipeAsync().ConfigureAwait(false);
-            await AuthenticateAsync(await ValidTokenAsync().ConfigureAwait(false)).ConfigureAwait(false);
-            await AfterAuthAsync().ConfigureAwait(false);
+            await _connectLock.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                if (Connected) return;
+                try
+                {
+                    await ConnectPipeAsync().ConfigureAwait(false);
+                    await AuthenticateAsync(await ValidTokenAsync().ConfigureAwait(false)).ConfigureAwait(false);
+                    await AfterAuthAsync().ConfigureAwait(false);
+                    LastError = null;
+                }
+                catch (Exception ex)
+                {
+                    LastError = ex.GetBaseException().Message;
+                    Log.Info("Discord : " + LastError);
+                    Disconnect(); // pas de connexion à moitié ouverte qui occuperait un canal de Discord
+                    throw;
+                }
+            }
+            finally { _connectLock.Release(); }
         }
+
+        /// <summary>Déconnexion différée : un changement de profil (désabonnement puis réabonnement
+        /// immédiat) ne provoque plus de reconnexion à Discord.</summary>
+        public void ScheduleDisconnect(TimeSpan delay)
+        {
+            int gen = Interlocked.Increment(ref _disconnectGeneration);
+            Task.Delay(delay).ContinueWith(_ =>
+            {
+                if (gen == Volatile.Read(ref _disconnectGeneration)) Disconnect();
+            });
+        }
+
+        public void CancelScheduledDisconnect() => Interlocked.Increment(ref _disconnectGeneration);
 
         /// <summary>Première autorisation : Discord affiche une fenêtre « Autoriser PulseDeck ».</summary>
         public async Task AuthorizeInteractiveAsync()
         {
             if (!Configured) throw new InvalidOperationException("renseignez d'abord le client ID et le secret");
+            CancelScheduledDisconnect();
             Disconnect();
             await ConnectPipeAsync().ConfigureAwait(false);
             var res = await CommandAsync("AUTHORIZE", new JObj

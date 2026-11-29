@@ -254,6 +254,13 @@
       wakeBtn.classList.toggle("on", mode !== "off");
       wakeBtn.title = mode === "native" ? "Anti-veille actif" : mode === "video" ? "Anti-veille actif (mode compatibilité)" : "Empêcher la mise en veille de l'écran";
     });
+    const params = new URLSearchParams(location.search);
+    if (params.get("wake") === "1") {
+      store.set("wake", "1");
+      params.delete("wake");
+      history.replaceState(null, "", location.pathname + (params.toString() ? "?" + params : "") + location.hash);
+      toast("Touchez l'écran pour activer l'anti-veille");
+    }
     if (store.get("wake") === "1") {
       // Les navigateurs exigent un geste : réactivation au premier toucher.
       const arm = () => { wake.enable(); document.removeEventListener("pointerdown", arm); };
@@ -262,7 +269,28 @@
     document.addEventListener("dblclick", () => document.body.classList.remove("chrome-hidden"));
   }
 
+  let httpsAvailable = false;
+
+  /** En HTTP, l'anti-veille natif est interdit par les navigateurs : on propose la même page en HTTPS
+   *  (même port, certificat local généré par le PC). Le stockage local étant propre à chaque adresse,
+   *  le souhait d'anti-veille est transmis dans l'URL. */
+  function offerHttps() {
+    if (window.isSecureContext || !httpsAvailable) return false;
+    const ok = window.confirm(
+      "Pour que l'écran reste allumé de façon fiable, le navigateur exige une connexion sécurisée (HTTPS).\n\n" +
+      "PulseDeck va rouvrir cette page en HTTPS. La première fois, le navigateur affiche un avertissement " +
+      "(certificat créé par votre PC, pas par une autorité) : touchez « Avancé » puis « Accepter le risque et poursuivre ».\n\n" +
+      "Continuer ?");
+    if (!ok) return false;
+    const url = new URL(location.href);
+    url.protocol = "https:";
+    url.searchParams.set("wake", "1");
+    location.href = url.toString();
+    return true;
+  }
+
   async function toggleWake() {
+    if (wake.mode === "off" && offerHttps()) return;
     if (wake.mode !== "off") {
       await wake.disable();
       store.set("wake", "0");
@@ -349,6 +377,6 @@
   $("about-close").addEventListener("click", () => { $("about").hidden = true; });
 
   checkSession()
-    .then((s) => (s.authenticated ? startDashboard() : showLogin()))
+    .then((s) => { httpsAvailable = !!s.https; return s.authenticated ? startDashboard() : showLogin(); })
     .catch(showLogin);
 })();
