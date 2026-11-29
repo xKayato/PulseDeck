@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/PulseDeck/PulseDeck.csproj" />
+    <Project Path="src/PulseDeck.Setup/PulseDeck.Setup.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/PulseDeck.Tests/PulseDeck.Tests.csproj" />

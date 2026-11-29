@@ -11,7 +11,7 @@ Ce logiciel a été **développé avec l'assistance d'une intelligence artificie
 | Usage | Outil | Rôle |
 |---|---|---|
 | Conception, code, tests, documentation | **Claude** (Anthropic), via Claude Code | Génération du code sous la direction de l'auteur |
-| Audit de sécurité | **Claude** (sous-agents) et **Gemini** (Google), via Antigravity CLI | Revue de code et tests d'intrusion locaux |
+| Audit de sécurité | **Claude** (sous-agents, Claude Code) | Revue de code et tests dynamiques locaux ([rapport](docs/security-audit.md)) |
 
 - Les commits produits avec l'IA portent la mention `Co-Authored-By: Claude …` dans l'historique Git.
 - L'auteur humain définit les exigences, valide l'architecture, relit et teste les résultats, et

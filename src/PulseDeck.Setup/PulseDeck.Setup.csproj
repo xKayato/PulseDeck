@@ -1,0 +1,64 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Installateur autonome : un seul PulseDeck-Setup.exe qui contient l'application (payload.zip).
+       .NET Framework 4.8 (inclus dans Windows 10/11), installation par utilisateur, sans droits admin. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>12.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>PulseDeck-Setup</AssemblyName>
+    <RootNamespace>PulseDeck.Setup</RootNamespace>
+    <Version>1.0.0</Version>
+    <Product>PulseDeck</Product>
+    <Description>Installation de PulseDeck</Description>
+    <Copyright>MIT — xKayato</Copyright>
+    <ApplicationIcon>..\..\assets\pulsedeck.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Deterministic>true</Deterministic>
+    <DebugType>none</DebugType>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <!-- web/ et templates/ de PulseDeck vont dans payload.zip, pas à côté de l'installateur -->
+    <_GetChildProjectCopyToOutputDirectoryItems>false</_GetChildProjectCopyToOutputDirectoryItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
+  </ItemGroup>
+
+  <!-- PulseDeck est compilé d'abord (ordre de build), sans être référencé comme bibliothèque -->
+  <ItemGroup>
+    <ProjectReference Include="..\PulseDeck\PulseDeck.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="$(IntermediateOutputPath)payload.zip" LogicalName="payload.zip" />
+  </ItemGroup>
+
+  <!-- Contenu installé : exe, frontend, profils, scripts optionnels et documents -->
+  <Target Name="MakePayload" BeforeTargets="PrepareResources">
+    <PropertyGroup>
+      <AppBin>$(MSBuildProjectDirectory)\..\PulseDeck\bin\$(Configuration)\</AppBin>
+      <RepoRoot>$(MSBuildProjectDirectory)\..\..\</RepoRoot>
+      <Stage>$(MSBuildProjectDirectory)\$(IntermediateOutputPath)payload\</Stage>
+    </PropertyGroup>
+    <ItemGroup>
+      <AppFiles Include="$(AppBin)PulseDeck.exe;$(AppBin)PulseDeck.exe.config" />
+      <WebFiles Include="$(AppBin)web\**\*" />
+      <TemplateFiles Include="$(AppBin)templates\**\*" />
+      <DocFiles Include="$(RepoRoot)README.md;$(RepoRoot)LICENSE;$(RepoRoot)CREDITS.md;$(RepoRoot)THIRD_PARTY_NOTICES.md;$(RepoRoot)SECURITY.md;$(RepoRoot)uninstall.ps1" />
+      <ScriptFiles Include="$(RepoRoot)scripts\firewall-private.ps1;$(RepoRoot)scripts\firewall-remove.ps1;$(RepoRoot)scripts\fps-setup.ps1" />
+    </ItemGroup>
+    <RemoveDir Directories="$(Stage)" />
+    <Copy SourceFiles="@(AppFiles);@(DocFiles)" DestinationFolder="$(Stage)" />
+    <Copy SourceFiles="@(WebFiles)" DestinationFiles="@(WebFiles->'$(Stage)web\%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Copy SourceFiles="@(TemplateFiles)" DestinationFiles="@(TemplateFiles->'$(Stage)templates\%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Copy SourceFiles="@(ScriptFiles)" DestinationFolder="$(Stage)scripts" />
+    <ZipDirectory SourceDirectory="$(Stage)" DestinationFile="$(IntermediateOutputPath)payload.zip" Overwrite="true" />
+  </Target>
+
+</Project>

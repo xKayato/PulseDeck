@@ -19,6 +19,11 @@ foreach ($lnk in (Join-Path ([Environment]::GetFolderPath('Startup')) 'PulseDeck
     if (Test-Path $lnk) { Remove-Item $lnk; Write-Host "  ✔ Raccourci supprimé : $lnk" -ForegroundColor Green }
 }
 
+# Raccourci du Bureau et entrée « Applications installées » (créés par PulseDeck-Setup.exe)
+$desk = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'PulseDeck.lnk'
+if (Test-Path $desk) { Remove-Item $desk }
+Remove-Item 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\PulseDeck' -ErrorAction SilentlyContinue
+
 $exe = Join-Path $InstallDir 'PulseDeck.exe'
 # Garde-fou : on ne supprime qu'un dossier d'installation PulseDeck (exe présent, pas un lecteur ni un dossier système)
 $full = [IO.Path]::GetFullPath($InstallDir).TrimEnd('\')

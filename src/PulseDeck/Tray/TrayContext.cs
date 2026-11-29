@@ -187,7 +187,7 @@ namespace PulseDeck.Tray
                 "Logiciel libre sous licence MIT. 100 % user-mode : aucun pilote, aucune injection.\n" +
                 "Aucune donnée collectée, rien ne quitte votre réseau local.\n\n" +
                 "Transparence IA : développé avec l'assistance de l'IA (Claude d'Anthropic ; audits de sécurité " +
-                "avec Claude et Gemini), sous la direction et la validation de son auteur. " +
+                "avec Claude), sous la direction et la validation de son auteur. " +
                 "Le logiciel ne contient aucune fonctionnalité d'IA.\n\n" +
                 "Icônes : Lucide (ISC). Crédits complets : CREDITS.md.\n\n" +
                 "Ouvrir la page du projet sur GitHub ?",
