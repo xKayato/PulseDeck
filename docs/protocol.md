@@ -1,5 +1,9 @@
 # Protocole WebSocket PulseDeck
 
+Le serveur est un serveur HTTP/1.1 + WebSocket (RFC 6455) natif écrit sur `TcpListener` :
+pas de http.sys, donc aucune réservation d'URL en admin. Les connexions venant d'une IP non
+privée sont fermées avant la lecture du moindre octet.
+
 Endpoint : `ws://<ip-du-pc>:<port>/ws` — **token obligatoire** (cookie `pd_token`, en-tête
 `Authorization: Bearer …` ou `?token=…`). Les connexions venant d'IP non privées, avec un
 `Host` non local ou une `Origin` différente sont refusées.
@@ -19,6 +23,7 @@ Les topics inconnus sont ignorés silencieusement.
 | Message | Description |
 |---|---|
 | `{"t":"hello","version":"0.1.0","topics":[…]}` | Envoyé à la connexion. |
+| `{"t":"pong","ts":…}` | Réponse à `ping`. |
 | `{"t":"data","topic":"clock","d":{…}}` | Données d'un topic. |
 | `{"t":"error","error":"…"}` | Message invalide. |
 
@@ -50,7 +55,7 @@ onglet en arrière-plan) et se reconnecte au retour.
 | `GET /dashboard` | — | Page (écran PIN si non authentifié) |
 | `GET /editor` | token + 127.0.0.1 | Éditeur HUD |
 | `GET /auth?token=…` | token | Lien du QR Code → cookie → redirection |
-| `POST /api/login` `{"pin":"123456"}` | — (limité : 5 essais / 5 min / IP) | Échange PIN → token |
+| `POST /api/login` `{"pin":"123456"}` | — (5 essais / 5 min / IP, 20 au total) | Échange PIN → token |
 | `GET /api/session` | — | `{authenticated, local}` |
 | `GET /api/status` | token | État serveur et modules |
 | `POST /api/modules/{name}` `{"enabled":bool}` | token | Module ON/OFF |

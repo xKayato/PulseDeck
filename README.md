@@ -7,48 +7,64 @@ tablette via un simple navigateur (PWA plein écran). **Aucune appli mobile à i
 
 ## Principes
 
+- **Un seul `PulseDeck.exe`, rien à installer** : il utilise le .NET Framework 4.8, déjà présent
+  sur Windows 10 (1903+) et Windows 11. Pas de Python, pas d'Electron, pas de runtime.
 - **100 % user-mode** : aucun pilote kernel (pas de WinRing0, InpOut…), aucune injection DLL,
   aucun hook DirectX/Vulkan. Conçu pour cohabiter avec Riot Vanguard, EasyAntiCheat et BattlEye.
-- **Ultra-léger** : Python + `aiohttp`, lancé via `pythonw.exe`, sans Electron.
-  **Mode veille** : sans client connecté, aucun collecteur ne tourne (0 % CPU).
+- **Ultra-léger** : serveur HTTP/WebSocket natif. **Mode veille** : sans client connecté, aucun
+  collecteur ne tourne (0 % CPU).
 - **Universel** : CPU Intel/AMD, GPU NVIDIA/AMD/Intel, mono ou multi-GPU, tout est auto-détecté.
   Aucune IP ni aucun identifiant matériel n'est codé en dur.
 - **Sécurisé sur le LAN** : uniquement les IP privées, token et PIN générés localement, QR Code
   d'appairage. Aucune commande shell n'est exposée.
 
-## Fonctionnalités prévues
+## Feuille de route
 
 | Jalon | Contenu | État |
 |---|---|---|
-| 1 | Architecture, serveur aiohttp + WebSocket, sécurité LAN, mode veille | ✅ |
+| 1 | Architecture, serveur HTTP + WebSocket natif, sécurité LAN, mode veille, systray | ✅ |
 | 2 | Capteurs CPU/GPU/RAM (Afterburner, HWiNFO, NVML, PDH), historique, top processus, auto-monitoring | ⏳ |
 | 3 | Dashboard mobile, 5 thèmes, courbes, alertes par seuils, Wake Lock, PWA | ⏳ |
 | 4 | Contrôle média SMTC, boutons Stream Deck/macros, pack de 150+ icônes Lucide | ⏳ |
 | 5 | Éditeur HUD drag & drop sur PC, templates JSON | ⏳ |
-| 6 | PIN/QR Code, systray, installateur Windows, pare-feu, documentation | ⏳ |
+| 6 | PIN/QR Code, menu systray complet, installateur, pare-feu, documentation | ⏳ |
 | 7 | FPS et 1 % low via PresentMon (optionnel) | ⏳ |
 
-## Démarrage rapide (développement)
+## Compiler (développeurs)
 
-Prérequis : Windows 10/11, Python 3.11+.
+Prérequis : Windows 10/11 et le [SDK .NET](https://dotnet.microsoft.com/download) (8 ou plus).
+Le SDK sert uniquement à compiler : l'exe produit cible .NET Framework 4.8 et tourne sans lui.
 
 ```powershell
-py -3.12 -m venv "$env:LOCALAPPDATA\PulseDeck\venv"
-& "$env:LOCALAPPDATA\PulseDeck\venv\Scripts\python.exe" -m pip install -r requirements.txt
-& "$env:LOCALAPPDATA\PulseDeck\venv\Scripts\python.exe" -m pulsedeck --debug
+dotnet build src/PulseDeck/PulseDeck.csproj -c Release
+.\src\PulseDeck\bin\Release\PulseDeck.exe --console --debug
 ```
 
-Le venv est créé **hors du dépôt** (`%LOCALAPPDATA%`), pour ne pas être synchronisé par
-OneDrive ou Dropbox.
+Tests :
+
+```powershell
+dotnet test PulseDeck.slnx -c Release
+```
 
 Au premier lancement, un token et un PIN à 6 chiffres sont générés dans
 `%APPDATA%\PulseDeck\config.local.json`. Ce fichier n'est **jamais** commité. Ouvrez ensuite
 `http://<ip-du-pc>:8787/dashboard` sur le téléphone et saisissez le PIN.
 
-Tests :
+Au premier lancement, Windows demande s'il faut autoriser PulseDeck sur le réseau : cochez
+**uniquement « Réseaux privés »**.
 
-```powershell
-& "$env:LOCALAPPDATA\PulseDeck\venv\Scripts\python.exe" -m unittest discover -s tests -t .
+## Arborescence
+
+```
+src/PulseDeck/          Exe (.NET Framework 4.8, C#)
+  Core/                 Config, JSON, journal, chemins, scheduler (mode veille)
+  Net/                  Serveur HTTP/1.1 + WebSocket natifs, sécurité, routes, hub
+  Collectors/           Collecteurs de données (un module = un collecteur)
+  Tray/                 Icône de la barre des tâches
+web/                    Frontend Vanilla HTML/CSS/JS (100 % local, aucun CDN)
+templates/              Profils de dashboard JSON
+tests/PulseDeck.Tests/  Tests xUnit
+docs/                   Documentation technique
 ```
 
 ## Documentation

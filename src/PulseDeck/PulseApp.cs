@@ -1,0 +1,80 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Reflection;
+using PulseDeck.Collectors;
+using PulseDeck.Core;
+using PulseDeck.Net;
+
+namespace PulseDeck
+{
+    /// <summary>Contexte applicatif : config, scheduler, hub WebSocket, serveur HTTP.</summary>
+    public sealed class PulseApp
+    {
+        public static readonly string Version =
+            Assembly.GetExecutingAssembly().GetName().Version is Version v ? $"{v.Major}.{v.Minor}.{v.Build}" : "0.0.0";
+
+        public Config Config { get; }
+        public Scheduler Scheduler { get; }
+        public Hub Hub { get; }
+        public int Port { get; private set; }
+        public List<string> BoundAddresses { get; private set; } = new List<string>();
+        private readonly Stopwatch _uptime = Stopwatch.StartNew();
+        private HttpServer _server;
+
+        public TimeSpan Uptime => _uptime.Elapsed;
+        public HttpServer Server => _server;
+
+        public PulseApp(Config config)
+        {
+            Config = config;
+            Hub = new Hub(this);
+            Scheduler = new Scheduler(config, (topic, data) => Hub.PublishAsync(topic, data));
+            Scheduler.ModulesChanged += () => { _ = Hub.BroadcastModules(); };
+
+            foreach (var c in CreateCollectors()) Scheduler.Register(c);
+        }
+
+        private IEnumerable<Collector> CreateCollectors()
+        {
+            yield return new ClockCollector(this);
+        }
+
+        /// <summary>Token via Authorization: Bearer, cookie pd_token ou ?token=.</summary>
+        public bool IsAuthenticated(HttpRequest req)
+        {
+            string candidate = null;
+            var auth = req.Header("Authorization");
+            if (auth != null && auth.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)) candidate = auth.Substring(7).Trim();
+            if (string.IsNullOrEmpty(candidate)) candidate = req.Cookie(Security.CookieName);
+            if (string.IsNullOrEmpty(candidate)) candidate = req.QueryValue("token");
+            return Security.TokenMatches(candidate, Config.Token);
+        }
+
+        public void Start()
+        {
+            Port = Config.GetInt("server.port", 8787);
+            var routes = new Routes(this);
+            _server = new HttpServer(routes.Dispatch, Routes.Decorate);
+            var hosts = NetInfo.BindAddresses(Config.Get("server.bind") ?? "auto");
+            BoundAddresses = _server.Start(hosts, Port);
+            if (BoundAddresses.Count == 0)
+                throw new InvalidOperationException($"Aucune interface disponible sur le port {Port} (déjà utilisé ?)");
+            Log.Info($"PulseDeck {Version} en écoute sur {string.Join(", ", BoundAddresses)} (port {Port})");
+            var lan = BoundAddresses.FirstOrDefault(h => h != "127.0.0.1");
+            if (lan != null) Log.Info($"Dashboard téléphone : http://{lan}:{Port}/dashboard");
+        }
+
+        public string LocalUrl(string page = "/dashboard") =>
+            $"http://127.0.0.1:{Port}/auth?token={Uri.EscapeDataString(Config.Token)}&next={Uri.EscapeDataString(page)}";
+
+        public void Stop()
+        {
+            Log.Info("Arrêt en cours…");
+            Scheduler.StopAll();
+            Hub.CloseAll();
+            _server?.Stop();
+        }
+    }
+}

@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- .NET Framework 4.8 : préinstallé sur Windows 10 (1903+) et Windows 11.
+       Résultat : un seul PulseDeck.exe, aucun runtime à installer. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>12.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>PulseDeck</AssemblyName>
+    <RootNamespace>PulseDeck</RootNamespace>
+    <Version>0.1.0</Version>
+    <Product>PulseDeck</Product>
+    <Description>Monitoring PC + Stream Deck web, 100 % user-mode</Description>
+    <Copyright>MIT — xKayato</Copyright>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Deterministic>true</Deterministic>
+    <DebugType>portable</DebugType>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Management" />
+  </ItemGroup>
+
+  <!-- Frontend et templates copiés à côté de l'exe -->
+  <ItemGroup>
+    <None Include="..\..\web\**\*" LinkBase="web" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\templates\**\*" LinkBase="templates" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="PulseDeck.Tests" />
+  </ItemGroup>
+
+</Project>
