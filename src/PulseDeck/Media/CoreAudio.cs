@@ -30,6 +30,47 @@ namespace PulseDeck.Media
             return hr == 0 ? dev : null; // aucun périphérique (ex. pas de micro)
         }
 
+        // ------------------------------------------- lecture rapide (collecteur 1 Hz)
+        private static readonly object CacheGate = new object();
+        private static IMMDeviceEnumerator _cachedEnum;
+        private static IAudioEndpointVolume _cachedMaster, _cachedMic;
+        private static long _cacheAt = long.MinValue;
+        private const long CacheMs = 5000;
+
+        /// <summary>État audio pour l'affichage : interfaces COM gardées en cache et périphériques
+        /// par défaut re-résolus toutes les 5 s (au lieu de tout recréer chaque seconde).</summary>
+        public static (float? level, bool? muted, bool? micMuted) Snapshot()
+        {
+            lock (CacheGate)
+            {
+                long now = Stopwatch.GetTimestamp() / (Stopwatch.Frequency / 1000);
+                if (now - _cacheAt > CacheMs || _cachedEnum == null)
+                {
+                    _cacheAt = now;
+                    _cachedEnum = _cachedEnum ?? Enumerator();
+                    _cachedMaster = _cachedEnum.GetDefaultAudioEndpoint(eRender, eConsole, out var outDev) == 0 ? Activate<IAudioEndpointVolume>(outDev) : null;
+                    _cachedMic = _cachedEnum.GetDefaultAudioEndpoint(eCapture, eCommunications, out var micDev) == 0
+                                 || _cachedEnum.GetDefaultAudioEndpoint(eCapture, eConsole, out micDev) == 0
+                        ? Activate<IAudioEndpointVolume>(micDev) : null;
+                }
+                float? level = null; bool? muted = null, mic = null;
+                try
+                {
+                    if (_cachedMaster != null && _cachedMaster.GetMasterVolumeLevelScalar(out float l) == 0) level = l;
+                    if (_cachedMaster != null && _cachedMaster.GetMute(out bool m) == 0) muted = m;
+                    if (_cachedMic != null && _cachedMic.GetMute(out bool mm) == 0) mic = mm;
+                }
+                catch (COMException) { _cacheAt = long.MinValue; } // périphérique retiré : re-résolution au prochain tour
+                return (level, muted, mic);
+            }
+        }
+
+        /// <summary>Après une action (changement de périphérique possible) : relecture immédiate.</summary>
+        public static void InvalidateCache()
+        {
+            lock (CacheGate) _cacheAt = long.MinValue;
+        }
+
         // ----------------------------------------------------------- volume général
         public static (float level, bool muted)? Master()
         {

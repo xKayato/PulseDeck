@@ -45,9 +45,18 @@ namespace PulseDeck.Media
         {
             var p = await s.TryGetMediaPropertiesAsync().AsTask().ConfigureAwait(false);
             if (p == null) return (null, null, null);
-            await ReadThumbAsync(p).ConfigureAwait(false);
-            return (Clean(p.Title), Clean(string.IsNullOrEmpty(p.Artist) ? p.AlbumArtist : p.Artist), Clean(p.AlbumTitle));
+            var result = (Clean(p.Title), Clean(string.IsNullOrEmpty(p.Artist) ? p.AlbumArtist : p.Artist), Clean(p.AlbumTitle));
+            // La pochette (lecture de flux coûteuse) n'est relue que si le morceau change
+            string key = s.SourceAppUserModelId + "|" + result.Item1 + "|" + result.Item2 + "|" + result.Item3;
+            if (key != _thumbKey)
+            {
+                _thumbKey = key;
+                await ReadThumbAsync(p).ConfigureAwait(false);
+            }
+            return result;
         }
+
+        private string _thumbKey;
 
         private async Task ReadThumbAsync(GlobalSystemMediaTransportControlsSessionMediaProperties p)
         {

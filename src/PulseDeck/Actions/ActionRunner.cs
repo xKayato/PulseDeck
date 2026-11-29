@@ -20,7 +20,14 @@ namespace PulseDeck.Actions
             "audio.master_mute", "audio.master_volume",
             "audio.app_mute", "audio.app_volume",
             "ui.switch_template", "ui.switch_theme",
+            "macro",
         };
+
+        public const int MacroMaxSteps = 20;
+        public const int MacroMaxDelayMs = 5000;
+        public const int MacroMaxTotalMs = 15000;
+        /// <summary>Une macro à la fois : deux appuis rapides ne s'entremêlent pas.</summary>
+        private readonly System.Threading.SemaphoreSlim _macroLock = new System.Threading.SemaphoreSlim(1, 1);
 
         private static readonly Regex ProcessName = new Regex(@"^[\w .()+-]{1,64}(\.exe)?$", RegexOptions.CultureInvariant);
         private readonly PulseApp _app;
@@ -42,7 +49,37 @@ namespace PulseDeck.Actions
                     string p = action.Str("process");
                     if (p == null || !ProcessName.IsMatch(p)) throw new ArgumentException("nom de processus invalide");
                     break;
+                case "macro":
+                    ValidateMacro(action);
+                    break;
             }
+        }
+
+        /// <summary>Macro = suite d'étapes : actions de la liste blanche (pas de macro imbriquée ni
+        /// d'action d'interface) et pauses bornées.</summary>
+        private static void ValidateMacro(JObj macro)
+        {
+            if (!(macro.Get("steps") is List<object> steps) || steps.Count == 0) throw new ArgumentException("macro sans étape");
+            if (steps.Count > MacroMaxSteps) throw new ArgumentException($"macro : {MacroMaxSteps} étapes maximum");
+            double total = 0;
+            int n = 0;
+            foreach (var s in steps)
+            {
+                n++;
+                if (!(s is JObj step)) throw new ArgumentException($"macro : étape {n} invalide");
+                if (step.Get("delay_ms") != null)
+                {
+                    double d = step.Num("delay_ms");
+                    if (d < 0 || d > MacroMaxDelayMs) throw new ArgumentException($"macro : pause de 0 à {MacroMaxDelayMs} ms");
+                    total += d;
+                    continue;
+                }
+                string kind = step.Str("kind");
+                if (kind == "macro" || (kind != null && kind.StartsWith("ui."))) throw new ArgumentException($"macro : étape {n} non autorisée ({kind})");
+                try { Validate(step); }
+                catch (ArgumentException ex) { throw new ArgumentException($"macro, étape {n} : {ex.Message}"); }
+            }
+            if (total > MacroMaxTotalMs) throw new ArgumentException($"macro : {MacroMaxTotalMs / 1000} s de pauses au total maximum");
         }
 
         private static IEnumerable<string> Strings(object v) =>
@@ -55,6 +92,23 @@ namespace PulseDeck.Actions
             var result = new JObj { ["ok"] = true, ["kind"] = kind };
             switch (kind)
             {
+                case "macro":
+                    if (!await _macroLock.WaitAsync(0).ConfigureAwait(false)) throw new InvalidOperationException("une macro est déjà en cours");
+                    try
+                    {
+                        int done = 0;
+                        foreach (var step in ((List<object>)action.Get("steps")).OfType<JObj>())
+                        {
+                            if (step.Get("delay_ms") != null)
+                                await Task.Delay((int)step.Num("delay_ms")).ConfigureAwait(false);
+                            else
+                                await RunAsync(step).ConfigureAwait(false);
+                            done++;
+                        }
+                        result["steps"] = (long)done;
+                    }
+                    finally { _macroLock.Release(); }
+                    break;
                 case "keyboard.hotkey":
                     Keyboard.Send(Strings(action.Get("keys")));
                     break;

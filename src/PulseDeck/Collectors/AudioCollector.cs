@@ -24,15 +24,13 @@ namespace PulseDeck.Collectors
 
         public override JObj Collect()
         {
-            var master = CoreAudio.Master();
-            bool? mic = null;
-            try { mic = CoreAudio.MicMuted(); } catch (Exception) { /* pas de micro */ }
+            var s = CoreAudio.Snapshot();
             var data = new JObj
             {
-                ["volume"] = master.HasValue ? Math.Round(master.Value.level * 100) : (object)null,
-                ["muted"] = master?.muted,
-                ["mic_muted"] = mic,
-                ["has_mic"] = mic.HasValue,
+                ["volume"] = s.level.HasValue ? Math.Round(s.level.Value * 100) : (object)null,
+                ["muted"] = s.muted,
+                ["mic_muted"] = s.micMuted,
+                ["has_mic"] = s.micMuted.HasValue,
             };
             string fp = Json.Serialize(data);
             if (fp == _last) return null;
@@ -41,6 +39,10 @@ namespace PulseDeck.Collectors
         }
 
         /// <summary>Force la publication au prochain tour (après une action).</summary>
-        public void Invalidate() => _last = null;
+        public void Invalidate()
+        {
+            _last = null;
+            CoreAudio.InvalidateCache();
+        }
     }
 }

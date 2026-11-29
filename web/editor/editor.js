@@ -193,6 +193,7 @@
         renderCanvas();
         if (rebuildProps) renderProps();
       },
+      costOf: (x) => costText(modulesFor(x.type, x.options)),
       onDelete: () => removeSelected(),
       onDuplicate: () => duplicateSelected(),
       pickIcon: openIconPicker,
@@ -429,9 +430,65 @@
   }
 
   // --------------------------------------------------------------- données
+  /** Collecteurs mesurés en permanence pendant que l'éditeur est ouvert : on connaît ainsi le coût
+   *  d'un widget AVANT de l'ajouter (PresentMon exclu : il ne démarre qu'avec un widget FPS). */
+  const MEASURE_TOPICS = ["selfmon", "sensors", "htop", "media", "audio", "clock"];
+
+  /** Modules qu'un widget fait tourner sur le PC. */
+  function modulesFor(type, options) {
+    const o = options || {};
+    const fps = (o.metric || "").startsWith("fps.") || (o.metrics || []).some((m) => m.startsWith("fps."));
+    switch (type) {
+      case "gauge": case "value": case "card": case "chart": return fps ? ["sensors", "presentmon"] : ["sensors"];
+      case "fps": return ["sensors", "presentmon"];
+      case "htop": return ["processes"];
+      case "media": return ["media", "audio"];
+      case "clock": return ["clock"];
+      case "selfmon": return ["selfmon"];
+      case "button": return /^audio\.(mic|master_mute)/.test((o.action || {}).kind || "") ? ["audio"] : [];
+      default: return [];
+    }
+  }
+
+  /** Coût mesuré d'un module, en ms de calcul par seconde (null si jamais mesuré). */
+  function moduleCost(name) {
+    const mods = (lastData.selfmon && lastData.selfmon.modules) || [];
+    const m = mods.find((x) => x.name === name);
+    if (!m || !m.cost || !m.cost.runs) return null;
+    const perSec = 1000 / (m.interval_ms || 1000);
+    return m.cost.avg_ms * perSec;
+  }
+
+  function costText(names) {
+    if (!names.length) return "aucun coût (action à l'appui)";
+    let total = 0, unknown = [];
+    for (const n of names) {
+      const c = moduleCost(n);
+      if (c === null) unknown.push(n); else total += c;
+    }
+    const part = `≈ ${total < 0.1 ? total.toFixed(2) : total.toFixed(1)} ms/s`;
+    return unknown.includes("presentmon") ? `${part} + PresentMon (processus séparé)` : unknown.length ? `${part} (mesure en cours…)` : part;
+  }
+
+  function renderCosts() {
+    document.querySelectorAll("#palette button[data-type]").forEach((b) => {
+      const label = b.querySelector(".ed-cost");
+      if (label) label.textContent = costText(modulesFor(b.dataset.type, {}));
+    });
+    // Coût total du profil : chaque module compte une seule fois (partagé entre widgets)
+    const names = new Set();
+    state.tpl && state.tpl.widgets.forEach((w) => modulesFor(w.type, w.options).forEach((n) => names.add(n)));
+    let total = 0;
+    names.forEach((n) => { total += moduleCost(n) || 0; });
+    const pct = total / 10; // ms par seconde -> % d'un cœur
+    const el = $("profile-cost");
+    if (el) el.textContent = `Coût du profil sur le PC : ≈ ${total.toFixed(1)} ms/s (${pct.toFixed(2)} % d'un cœur)` +
+      (names.has("presentmon") ? " + PresentMon" : "") + " · 0 quand aucun écran ne l'affiche";
+  }
+
   function syncSubscriptions() {
     if (!client) return;
-    const topics = new Set();
+    const topics = new Set(MEASURE_TOPICS);
     state.instances.forEach(({ inst }) => (inst.topics || []).forEach((t) => topics.add(t)));
     const wanted = [...topics];
     const current = [...client.topics];
@@ -447,10 +504,11 @@
       $("status-dot").className = "status-dot " + s;
       $("status").textContent = s === "open" ? "Aperçu avec les données en direct" : "Aperçu (données en attente…)";
     });
-    for (const t of ["sensors", "history", "clock", "htop", "selfmon", "media", "audio"]) {
+    for (const t of ["sensors", "history", "clock", "htop", "selfmon", "media", "audio", "discord"]) {
       client.on(t, (d, topic) => {
         lastData[topic] = d;
         state.instances.forEach(({ inst }) => { if ((inst.topics || []).includes(topic)) safe(() => inst.onData(topic, d)); });
+        if (topic === "selfmon") renderCosts();
       });
     }
     client.connect();
@@ -462,7 +520,8 @@
     const palette = $("palette");
     for (const type of state.meta.widget_types) {
       const info = Props.TYPE_INFO[type] || { label: type, icon: "box" };
-      palette.appendChild(h("button", { type: "button", title: `Ajouter : ${info.label}`, onclick: () => addWidget(type) }, Icons.el(info.icon, 16), info.label));
+      palette.appendChild(h("button", { type: "button", title: `Ajouter : ${info.label}`, dataset: { type }, onclick: () => addWidget(type) },
+        Icons.el(info.icon, 16), h("span.ed-pal-text", null, info.label, h("span.ed-cost", { text: "mesure…" }))));
     }
     $("tpl-select").addEventListener("change", async (e) => {
       const id = e.target.value;

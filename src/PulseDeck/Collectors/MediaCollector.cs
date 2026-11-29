@@ -59,8 +59,9 @@ namespace PulseDeck.Collectors
                 if (s != null) s.MediaPropertiesChanged += _onProps;
                 _propsDirty = true;
             }
-            // Filet de sécurité si une appli ne signale pas ses changements : relecture toutes les 10 s
-            if (++_ticks % 10 == 0) _propsDirty = true;
+            // Filet de sécurité si une appli ne signale pas ses changements : relecture toutes les 15 s
+            // (titres seulement ; la pochette n'est relue que si le morceau a changé)
+            if (++_ticks % 15 == 0) _propsDirty = true;
             if (s == null)
             {
                 return Publish(new JObj { ["active"] = false }, "none", 0);

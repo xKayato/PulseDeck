@@ -238,6 +238,13 @@ namespace PulseDeck.Core
         private static JObj SanitizeAction(JObj a)
         {
             var r = new JObj { ["kind"] = a.Str("kind") };
+            if (a.Str("kind") == "macro" && a.Get("steps") is List<object> steps)
+            {
+                r["steps"] = steps.OfType<JObj>().Select(s => s.Get("delay_ms") != null
+                    ? (object)new JObj { ["delay_ms"] = Math.Max(0, Math.Min(ActionRunner.MacroMaxDelayMs, Math.Round(s.Num("delay_ms")))) }
+                    : SanitizeAction(s)).ToList();
+                return r;
+            }
             if (a.Get("keys") is List<object> keys) r["keys"] = Keyboard.Validate(keys.OfType<string>()).Cast<object>().ToList();
             foreach (var key in new[] { "process", "theme", "template" })
             {

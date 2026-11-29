@@ -35,6 +35,8 @@ kbd { font-family: var(--font-num); font-size: 11px; padding: 1px 5px; border: 1
 .ed-palette { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .ed-palette button { display: flex; align-items: center; gap: 6px; justify-content: flex-start; text-align: left; }
 .ed-palette svg { width: 16px; height: 16px; color: var(--accent); flex: none; }
+.ed-pal-text { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
+.ed-cost { font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ------------------------------------------------------------- canevas */
 .ed-center { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px; min-width: 0; overflow: auto; }
@@ -89,6 +91,14 @@ kbd { font-family: var(--font-num); font-size: 11px; padding: 1px 5px; border: 1
 .ed-color input[type=color] { padding: 2px; height: 32px; }
 .ed-empty { color: var(--muted); line-height: 1.6; margin-top: 16px; }
 .ed-error { color: var(--crit); font-size: 12px; min-height: 1.2em; }
+
+/* --------------------------------------------------------------- macros */
+.ed-steps { display: flex; flex-direction: column; gap: 6px; }
+.ed-step { border: 1px solid var(--border); border-radius: 10px; padding: 6px 8px 2px; background: var(--surface-2); }
+.ed-step-head { display: flex; align-items: center; gap: 4px; margin-bottom: 4px; font-size: 12px; }
+.ed-step-head button { padding: 2px 7px; font-size: 12px; }
+.ed-step-head .ed-spacer { flex: 1; }
+.ed-step-head .danger { color: var(--crit); }
 
 /* ------------------------------------------------------------ appairage */
 .ed-pairing { width: min(460px, 94vw); max-height: 94vh; overflow: auto; text-align: center; align-items: center; gap: 6px; }

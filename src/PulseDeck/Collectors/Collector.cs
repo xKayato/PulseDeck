@@ -19,8 +19,11 @@ namespace PulseDeck.Collectors
                 Runs++;
                 LastMs = ms;
                 if (ms > MaxMs) MaxMs = ms;
-                // moyenne exacte sur les 20 premiers échantillons, puis moyenne mobile exponentielle
-                AvgMs = Runs <= 20 ? AvgMs + (ms - AvgMs) / Runs : AvgMs * 0.95 + ms * 0.05;
+                // La 1re exécution (ouverture des sources) n'est pas un coût récurrent : exclue de la moyenne.
+                // Moyenne exacte sur les 20 suivantes, puis moyenne mobile exponentielle.
+                long n = Runs - 1;
+                if (n <= 0) AvgMs = ms;
+                else AvgMs = n <= 20 ? (n == 1 ? ms : AvgMs + (ms - AvgMs) / n) : AvgMs * 0.95 + ms * 0.05;
             }
         }
 

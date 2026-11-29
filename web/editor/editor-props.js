@@ -33,6 +33,7 @@
     "audio.app_volume": "Volume d'une application",
     "ui.switch_theme": "Changer de thème",
     "ui.switch_template": "Changer de profil",
+    "macro": "Macro (suite d'actions)",
   };
   const THEME_LABELS = { dark: "Sombre", light: "Clair", oled: "OLED", neon: "Néon", cyberpunk: "Cyberpunk" };
   const MODIFIERS = ["ctrl", "shift", "alt", "win"];
@@ -112,9 +113,11 @@
     }
     const o = (w.options = w.options || {});
     const info = TYPE_INFO[w.type] || { label: w.type, icon: "box" };
-    const change = () => env.onChange();
+    // rebuild = true : le panneau est reconstruit (ex. type d'action changé => nouveaux réglages)
+    const change = (rebuild) => env.onChange(rebuild === true);
 
     root.appendChild(h("div.ed-props-head", null, Icons.el(info.icon, 20), h("strong", { text: info.label }), h("span.muted", { text: `#${w.id}` })));
+    if (env.costOf) root.appendChild(h("p.ed-help.muted", { text: `Coût sur le PC : ${env.costOf(w)} (partagé avec les widgets qui utilisent les mêmes données ; 0 quand aucun écran n'est connecté)` }));
 
     // Position / taille
     const g = env.grid;
@@ -228,19 +231,71 @@
     root.appendChild(field("Couleur", h("div.ed-color", null, color, colorText)));
 
     root.appendChild(h("h3", { text: "Action" }));
-    const a = (o.action = o.action || { kind: "audio.mic_toggle" });
-    const kinds = (env.meta.action_kinds || Object.keys(ACTION_LABELS)).map((k) => [k, ACTION_LABELS[k] || k]);
-    root.appendChild(field("Type d'action", select(kinds, a.kind, (v) => {
-      o.action = { kind: v };
-      if (v === "keyboard.hotkey") o.action.keys = ["ctrl", "shift", "f13"];
-      if (v === "audio.app_mute" || v === "audio.app_volume") o.action.process = "Discord.exe";
-      if (v === "audio.master_volume" || v === "audio.app_volume") o.action.delta = 5;
-      if (v === "media.seek") o.action.delta_s = 10;
-      if (v === "ui.switch_theme") o.action.theme = "next";
-      change(true);
-    })));
+    if (!o.action) o.action = { kind: "audio.mic_toggle" };
+    actionEditor(root, o, "action", env, change, true);
+  }
 
+  /** Valeurs par défaut quand on choisit un type d'action. */
+  function newAction(kind) {
+    const a = { kind };
+    if (kind === "keyboard.hotkey") a.keys = ["ctrl", "shift", "f13"];
+    if (kind === "audio.app_mute" || kind === "audio.app_volume") a.process = "Discord.exe";
+    if (kind === "audio.master_volume" || kind === "audio.app_volume") a.delta = 5;
+    if (kind === "media.seek") a.delta_s = 10;
+    if (kind === "ui.switch_theme") a.theme = "next";
+    if (kind === "macro") a.steps = [{ kind: "keyboard.hotkey", keys: ["ctrl", "shift", "f13"] }, { delay_ms: 200 }, { kind: "audio.mic_toggle" }];
+    return a;
+  }
+
+  /**
+   * Sélecteur de type + réglages d'une action. holder[key] est l'action (objet muté).
+   * topLevel = false pour une étape de macro (ni macro imbriquée, ni action d'interface).
+   */
+  function actionEditor(root, holder, key, env, change, topLevel) {
+    const a = holder[key];
+    const all = env.meta.action_kinds || Object.keys(ACTION_LABELS);
+    const kinds = all.filter((k) => topLevel || (k !== "macro" && !k.startsWith("ui."))).map((k) => [k, ACTION_LABELS[k] || k]);
+    root.appendChild(field(topLevel ? "Type d'action" : "Action", select(kinds, a.kind, (v) => { holder[key] = newAction(v); change(true); })));
+    actionParams(root, a, env, change);
+  }
+
+  /** Constructeur de macro : étapes (actions / pauses) à ajouter, supprimer et réordonner. */
+  function macroEditor(root, a, env, change) {
+    const steps = (a.steps = a.steps || []);
+    const list = h("div.ed-steps");
+    steps.forEach((step, i) => {
+      const box = h("div.ed-step");
+      const move = (d) => {
+        const j = i + d;
+        if (j < 0 || j >= steps.length) return;
+        [steps[i], steps[j]] = [steps[j], steps[i]];
+        change(true);
+      };
+      box.appendChild(h("div.ed-step-head", null,
+        h("strong", { text: `${i + 1}. ${step.delay_ms !== undefined ? "Pause" : "Action"}` }), h("span.ed-spacer"),
+        h("button", { type: "button", title: "Monter", text: "↑", disabled: i === 0, onclick: () => move(-1) }),
+        h("button", { type: "button", title: "Descendre", text: "↓", disabled: i === steps.length - 1, onclick: () => move(1) }),
+        h("button.danger", { type: "button", title: "Supprimer l'étape", text: "✕", onclick: () => { steps.splice(i, 1); change(true); } })));
+      if (step.delay_ms !== undefined) {
+        box.appendChild(field("Durée (ms, 5000 max)", number(step.delay_ms, (v) => { step.delay_ms = Math.max(0, Math.min(5000, Math.round(v ?? 0))); change(); }, { min: 0, max: 5000, step: 50 })));
+      } else {
+        actionEditor(box, steps, i, env, change, false);
+      }
+      list.appendChild(box);
+    });
+    root.appendChild(list);
+    const full = steps.length >= 20;
+    root.appendChild(h("div.ed-props-actions", null,
+      h("button", { type: "button", text: "+ Action", disabled: full, onclick: () => { steps.push(newAction("keyboard.hotkey")); change(true); } }),
+      h("button", { type: "button", text: "+ Pause", disabled: full, onclick: () => { steps.push({ delay_ms: 200 }); change(true); } })));
+    root.appendChild(h("p.ed-help.muted", { text: "20 étapes maximum, 15 s de pauses au total. Les étapes suivent la même liste blanche que les boutons : aucune saisie de texte." }));
+  }
+
+  function actionParams(root, a, env, change) {
     switch (a.kind) {
+      case "macro":
+        macroEditor(root, a, env, change);
+        break;
       case "keyboard.hotkey": {
         const keys = (a.keys || []).map((k) => k.toLowerCase());
         const mods = new Set(keys.filter((k) => MODIFIERS.includes(k)));

@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Threading;
 using PulseDeck.Core;
 using PulseDeck.Native;
@@ -17,6 +18,20 @@ namespace PulseDeck.Collectors
         private ulong _lastCpu;
         private long _lastMessages, _lastBytes, _lastRequests;
         private readonly int _cpuCount = Environment.ProcessorCount;
+
+        private long _ticks;
+        private int _threads;
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct PROCESS_MEMORY_COUNTERS_EX
+        {
+            public uint cb, PageFaultCount;
+            public UIntPtr PeakWorkingSetSize, WorkingSetSize, QuotaPeakPagedPoolUsage, QuotaPagedPoolUsage,
+                QuotaPeakNonPagedPoolUsage, QuotaNonPagedPoolUsage, PagefileUsage, PeakPagefileUsage, PrivateUsage;
+        }
+
+        [DllImport("psapi.dll", SetLastError = true)]
+        private static extern bool GetProcessMemoryInfo(IntPtr process, ref PROCESS_MEMORY_COUNTERS_EX counters, uint size);
 
         public SelfMonCollector(PulseApp app) : base(app) { }
 
@@ -52,19 +67,24 @@ namespace PulseDeck.Collectors
             _lastBytes = bytes;
             _lastRequests = reqs;
 
-            using (var proc = Process.GetCurrentProcess())
+            // Mémoire via GetProcessMemoryInfo (direct) : les propriétés de System.Diagnostics.Process
+            // parcourent TOUS les processus du PC à chaque lecture (~5 ms).
+            var mem = new PROCESS_MEMORY_COUNTERS_EX { cb = (uint)Marshal.SizeOf(typeof(PROCESS_MEMORY_COUNTERS_EX)) };
+            GetProcessMemoryInfo(Win32.GetCurrentProcess(), ref mem, mem.cb);
+            Win32.GetProcessHandleCount(Win32.GetCurrentProcess(), out uint handles);
+            if (++_ticks % 10 == 1) // nombre de threads : coûteux, relu toutes les 10 s
+                using (var proc = Process.GetCurrentProcess()) _threads = proc.Threads.Count;
             {
-                Win32.GetProcessHandleCount(proc.Handle, out uint handles);
                 return new JObj
                 {
                     ["ts"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
                     ["version"] = PulseApp.Version,
                     ["uptime_s"] = Math.Round(App.Uptime.TotalSeconds),
                     ["cpu_pct"] = Math.Round(cpuPct, 2),
-                    ["private_mb"] = Math.Round(proc.PrivateMemorySize64 / 1048576.0, 1),
-                    ["working_set_mb"] = Math.Round(proc.WorkingSet64 / 1048576.0, 1),
+                    ["private_mb"] = Math.Round(mem.PrivateUsage.ToUInt64() / 1048576.0, 1),
+                    ["working_set_mb"] = Math.Round(mem.WorkingSetSize.ToUInt64() / 1048576.0, 1),
                     ["gc_heap_mb"] = Math.Round(GC.GetTotalMemory(false) / 1048576.0, 1),
-                    ["threads"] = (long)proc.Threads.Count,
+                    ["threads"] = (long)_threads,
                     ["handles"] = (long)handles,
                     ["paused"] = App.Scheduler.Paused,
                     ["websocket"] = new JObj
