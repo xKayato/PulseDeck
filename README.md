@@ -26,7 +26,7 @@ tablette via un simple navigateur (PWA plein écran). **Aucune appli mobile à i
 | 2 | Capteurs CPU/GPU/RAM (Afterburner, HWiNFO, NVML, PDH), historique, top processus, auto-monitoring | ✅ |
 | 3 | Dashboard mobile, 5 thèmes, courbes, alertes par seuils, Wake Lock, PWA | ✅ |
 | 4 | Contrôle média SMTC, boutons Stream Deck/macros, pack de 150+ icônes Lucide | ✅ |
-| 5 | Éditeur HUD drag & drop sur PC, templates JSON | ⏳ |
+| 5 | Éditeur HUD drag & drop sur PC, templates JSON | ✅ |
 | 6 | PIN/QR Code, menu systray complet, installateur, pare-feu, documentation | ⏳ |
 | 7 | FPS et 1 % low via PresentMon (optionnel) | ⏳ |
 
@@ -52,6 +52,22 @@ Au premier lancement, un token et un PIN à 6 chiffres sont générés dans
 
 Au premier lancement, Windows demande s'il faut autoriser PulseDeck sur le réseau : cochez
 **uniquement « Réseaux privés »**.
+
+## Personnaliser (éditeur HUD sur le PC)
+
+Clic droit sur l'icône PulseDeck de la barre des tâches → **Personnaliser le dashboard…** (ou
+double-clic sur l'icône). L'éditeur s'ouvre dans votre navigateur, **uniquement sur ce PC**
+(`127.0.0.1`) :
+
+- **grille** drag & drop : déplacer un widget, tirer le coin pour le redimensionner, flèches du
+  clavier pour un placement fin (Maj + flèches pour la taille) ;
+- **aperçu en direct** avec les vraies valeurs du PC et le thème choisi ;
+- **propriétés** de chaque widget : métrique, seuils d'alerte, GPU, nombre et tri du top
+  processus, durée des courbes, boutons (icône parmi 228, couleur, action, raccourci) ;
+- **profils** : nouveau, dupliquer, importer et exporter en JSON, définir le profil par défaut ;
+- `Ctrl+S` enregistre ; les téléphones qui affichent ce profil se rechargent tout seuls.
+
+Fermé, l'éditeur ne consomme rien.
 
 ## Sur le téléphone
 

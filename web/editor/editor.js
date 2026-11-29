@@ -1,0 +1,512 @@
+/* PulseDeck — éditeur HUD (127.0.0.1 uniquement) : grille drag & drop, propriétés, profils JSON.
+ * N'existe que pendant que l'onglet est ouvert : fermé, il ne coûte rien au PC. */
+(function () {
+  "use strict";
+  const { PulseClient, api } = window.PulseDeck;
+  const { h } = window.Dom;
+  const Icons = window.Icons;
+  const Props = window.EditorProps;
+  const $ = (id) => document.getElementById(id);
+
+  const THEME_LABELS = { dark: "Sombre", light: "Clair", oled: "OLED", neon: "Néon", cyberpunk: "Cyberpunk" };
+  const state = { meta: null, templates: [], id: null, tpl: null, selected: null, dirty: false, instances: [] };
+  let client = null;
+  const lastData = {};
+
+  // ------------------------------------------------------------------ outils
+  let toastTimer = null;
+  function toast(msg) {
+    const t = $("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove("show"), 3200);
+  }
+  function setDirty(v) {
+    state.dirty = v;
+    $("dirty").hidden = !v;
+    document.title = (v ? "● " : "") + "PulseDeck — Éditeur HUD";
+  }
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  const grid = () => state.tpl.grid || (state.tpl.grid = { columns: 12, rows: 6 });
+
+  function uniqueWidgetId(type) {
+    const used = new Set(state.tpl.widgets.map((w) => w.id));
+    let n = 1;
+    while (used.has(`${type}-${n}`)) n++;
+    return `${type}-${n}`;
+  }
+  function uniqueTemplateId(base) {
+    const used = new Set(state.templates.map((t) => t.id));
+    base = (base || "profil").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48) || "profil";
+    if (!used.has(base)) return base;
+    let n = 2;
+    while (used.has(`${base}-${n}`)) n++;
+    return `${base}-${n}`;
+  }
+
+  // --------------------------------------------------------------- géométrie
+  const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  function fits(rect, ignoreId) {
+    const g = grid();
+    if (rect.x < 0 || rect.y < 0 || rect.w < 1 || rect.h < 1 || rect.x + rect.w > g.columns || rect.y + rect.h > g.rows) return false;
+    return !state.tpl.widgets.some((w) => w.id !== ignoreId && overlaps(rect, w));
+  }
+  function findSpot(w, hh) {
+    const g = grid();
+    for (const [sw, sh] of [[w, hh], [Math.min(w, 2), Math.min(hh, 2)], [1, 1]]) {
+      for (let y = 0; y + sh <= g.rows; y++)
+        for (let x = 0; x + sw <= g.columns; x++)
+          if (fits({ x, y, w: sw, h: sh })) return { x, y, w: sw, h: sh };
+    }
+    return null;
+  }
+
+  // ------------------------------------------------------------------ rendu
+  function renderCanvas() {
+    const g = grid();
+    const canvas = $("canvas");
+    canvas.style.setProperty("--cols", g.columns);
+    canvas.style.setProperty("--rows", g.rows);
+    // format paysage d'un téléphone (≈ 20:9) ; portrait si demandé
+    canvas.style.setProperty("--ar", state.tpl.orientation === "portrait" ? (9 / 19).toFixed(3) : (915 / 412).toFixed(3));
+    $("cells").replaceChildren(...Array.from({ length: g.columns * g.rows }, () => h("div")));
+
+    state.instances.forEach((i) => i.inst.destroy && i.inst.destroy());
+    state.instances = [];
+    const items = $("items");
+    items.replaceChildren();
+    const ctx = {
+      toast, templateId: state.id, toggleModule: () => toast("Interrupteurs actifs sur le dashboard"),
+      setTheme: () => {}, switchTemplate: () => {},
+    };
+    for (const w of state.tpl.widgets) {
+      const factory = window.Widgets[w.type] || window.Widgets.unknown;
+      let inst;
+      try { inst = factory(w, ctx); } catch (e) { console.error(e); inst = window.Widgets.unknown(w); }
+      const hit = h("div.ed-hit", { title: `${Props.TYPE_INFO[w.type]?.label || w.type} · glisser pour déplacer` });
+      const handle = h("div.ed-resize", { title: "Redimensionner" });
+      const item = h("div.ed-item", { dataset: { id: w.id } }, inst.el, hit, handle);
+      place(item, w);
+      item.classList.toggle("selected", w.id === state.selected);
+      bindDrag(item, hit, w, "move");
+      bindDrag(item, handle, w, "resize");
+      items.appendChild(item);
+      state.instances.push({ w, inst, item });
+      // dernières données connues pour un aperçu immédiat
+      for (const t of inst.topics || []) if (lastData[t]) safe(() => inst.onData(t, lastData[t]));
+    }
+    applyThemeColors();
+    syncSubscriptions();
+  }
+
+  function place(item, r) {
+    item.style.setProperty("--x", r.x);
+    item.style.setProperty("--y", r.y);
+    item.style.setProperty("--w", r.w);
+    item.style.setProperty("--h", r.h);
+  }
+
+  function safe(fn) { try { fn(); } catch (e) { console.error(e); } }
+
+  function applyThemeColors() {
+    const cs = getComputedStyle(document.documentElement);
+    const v = (n) => cs.getPropertyValue(n).trim();
+    const colors = { c1: v("--c1"), c2: v("--c2"), c3: v("--c3"), c4: v("--c4"), grid: v("--border") };
+    state.instances.forEach(({ inst }) => inst.onTheme && inst.onTheme(colors));
+  }
+
+  // ---------------------------------------------------------- glisser-déposer
+  function bindDrag(item, handleEl, w, mode) {
+    handleEl.addEventListener("pointerdown", (ev) => {
+      if (ev.button !== 0) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      select(w.id);
+      const g = grid();
+      const rect = $("items").getBoundingClientRect();
+      const pad = 8, gap = 8;
+      const stepX = (rect.width - 2 * pad + gap) / g.columns;
+      const stepY = (rect.height - 2 * pad + gap) / g.rows;
+      const start = { x: ev.clientX, y: ev.clientY, r: { x: w.x, y: w.y, w: w.w, h: w.h } };
+      let cand = start.r;
+      handleEl.setPointerCapture(ev.pointerId);
+      item.classList.add("dragging");
+
+      const move = (e) => {
+        const dx = Math.round((e.clientX - start.x) / stepX), dy = Math.round((e.clientY - start.y) / stepY);
+        cand = mode === "move"
+          ? { x: start.r.x + dx, y: start.r.y + dy, w: start.r.w, h: start.r.h }
+          : { x: start.r.x, y: start.r.y, w: Math.max(1, start.r.w + dx), h: Math.max(1, start.r.h + dy) };
+        cand.x = Math.max(0, Math.min(g.columns - cand.w, cand.x));
+        cand.y = Math.max(0, Math.min(g.rows - cand.h, cand.y));
+        cand.w = Math.min(cand.w, g.columns - cand.x);
+        cand.h = Math.min(cand.h, g.rows - cand.y);
+        place(item, cand);
+        item.classList.toggle("invalid", !fits(cand, w.id));
+      };
+      const up = () => {
+        handleEl.removeEventListener("pointermove", move);
+        handleEl.removeEventListener("pointerup", up);
+        handleEl.removeEventListener("pointercancel", up);
+        item.classList.remove("dragging", "invalid");
+        const changed = cand.x !== w.x || cand.y !== w.y || cand.w !== w.w || cand.h !== w.h;
+        if (changed && fits(cand, w.id)) {
+          Object.assign(w, cand);
+          setDirty(true);
+          renderProps();
+          // un redimensionnement change le rendu interne : on reconstruit ce widget
+          if (mode === "resize") renderCanvas();
+        } else {
+          place(item, w);
+          if (changed) toast("Emplacement occupé ou hors de la grille");
+        }
+      };
+      handleEl.addEventListener("pointermove", move);
+      handleEl.addEventListener("pointerup", up);
+      handleEl.addEventListener("pointercancel", up);
+    });
+  }
+
+  function select(id) {
+    state.selected = id;
+    state.instances.forEach(({ w, item }) => item.classList.toggle("selected", w.id === id));
+    renderProps();
+  }
+
+  // ------------------------------------------------------------- propriétés
+  function renderProps() {
+    const w = state.tpl.widgets.find((x) => x.id === state.selected) || null;
+    Props.render($("props"), w, {
+      meta: state.meta,
+      templates: state.templates,
+      grid: grid(),
+      toast,
+      onChange(rebuildProps) {
+        if (w) {
+          const g = grid();
+          w.w = Math.min(w.w, g.columns); w.h = Math.min(w.h, g.rows);
+          w.x = Math.min(w.x, g.columns - w.w); w.y = Math.min(w.y, g.rows - w.h);
+        }
+        setDirty(true);
+        renderCanvas();
+        if (rebuildProps) renderProps();
+      },
+      onDelete: () => removeSelected(),
+      onDuplicate: () => duplicateSelected(),
+      pickIcon: openIconPicker,
+    });
+  }
+
+  function addWidget(type) {
+    const info = Props.TYPE_INFO[type];
+    const spot = findSpot(info.size[0], info.size[1]);
+    if (!spot) { toast("Plus de place libre : agrandissez la grille ou retirez un widget"); return; }
+    const w = Object.assign({ id: uniqueWidgetId(type), type, options: defaultOptions(type) }, spot);
+    state.tpl.widgets.push(w);
+    setDirty(true);
+    state.selected = w.id;
+    renderCanvas();
+    renderProps();
+  }
+
+  function defaultOptions(type) {
+    switch (type) {
+      case "gauge": return { metric: "cpu.temp" };
+      case "value": return { metric: "cpu.load" };
+      case "card": return { kind: "gpu" };
+      case "chart": return { metrics: ["cpu.load", "gpu.load"], window: 120 };
+      case "htop": return { count: 8, sortBy: "cpu" };
+      case "button": return { label: "Micro", icon: "mic", action: { kind: "audio.mic_toggle" } };
+      default: return {};
+    }
+  }
+
+  function removeSelected() {
+    if (!state.selected) return;
+    state.tpl.widgets = state.tpl.widgets.filter((w) => w.id !== state.selected);
+    state.selected = null;
+    setDirty(true);
+    renderCanvas();
+    renderProps();
+  }
+
+  function duplicateSelected() {
+    const src = state.tpl.widgets.find((w) => w.id === state.selected);
+    if (!src) return;
+    const spot = findSpot(src.w, src.h);
+    if (!spot) { toast("Plus de place libre"); return; }
+    const copy = Object.assign(clone(src), spot, { id: uniqueWidgetId(src.type) });
+    state.tpl.widgets.push(copy);
+    state.selected = copy.id;
+    setDirty(true);
+    renderCanvas();
+    renderProps();
+  }
+
+  // --------------------------------------------------------- sélecteur icône
+  function openIconPicker(current, onPick) {
+    const modal = $("icon-picker"), search = $("icon-search"), gridEl = $("icon-grid");
+    const draw = () => {
+      const names = Icons.search(search.value).slice(0, 400);
+      gridEl.replaceChildren(...names.map((n) => {
+        const b = h("button", { type: "button", title: n }, Icons.el(n, 24), h("span", { text: n }));
+        if (n === current) b.classList.add("current");
+        b.addEventListener("click", () => { modal.hidden = true; onPick(n); });
+        return b;
+      }));
+      if (!names.length) gridEl.appendChild(h("p.muted", { text: "Aucune icône ne correspond." }));
+    };
+    search.value = "";
+    search.oninput = draw;
+    draw();
+    modal.hidden = false;
+    search.focus();
+  }
+  $("icon-close").addEventListener("click", () => { $("icon-picker").hidden = true; });
+  $("icon-picker").addEventListener("click", (e) => { if (e.target.id === "icon-picker") e.currentTarget.hidden = true; });
+
+  // ------------------------------------------------------------- profils
+  function fillProfileForm() {
+    const t = state.tpl, g = grid();
+    $("tpl-name").value = t.name || "";
+    $("tpl-cols").value = g.columns;
+    $("tpl-rows").value = g.rows;
+    const theme = $("tpl-theme");
+    theme.replaceChildren(...state.meta.themes.map((k) => h("option", { value: k, text: THEME_LABELS[k] || k, selected: k === t.theme })));
+    document.documentElement.dataset.theme = t.theme || "dark";
+    const badge = $("tpl-badge");
+    const isDefault = state.meta.active === state.id;
+    const tags = [];
+    if (t.builtin) tags.push(t.modified ? "livré · modifié" : "livré");
+    if (isDefault) tags.push("par défaut");
+    badge.textContent = tags.join(" · ");
+    badge.hidden = !tags.length;
+    $("btn-delete").textContent = t.builtin ? "Rétablir l'original" : "Supprimer";
+    $("btn-delete").disabled = t.builtin && !t.modified;
+    $("btn-default").disabled = isDefault;
+  }
+
+  function fillTemplateSelect() {
+    const sel = $("tpl-select");
+    sel.replaceChildren(...state.templates.map((t) => h("option", { value: t.id, text: t.name + (t.id === state.meta.active ? " ★" : ""), selected: t.id === state.id })));
+    if (state.id && !state.templates.some((t) => t.id === state.id)) sel.appendChild(h("option", { value: state.id, text: (state.tpl.name || state.id) + " (non enregistré)", selected: true }));
+  }
+
+  async function refreshLists() {
+    state.meta = await api("/api/editor/meta");
+    state.meta.keys = (state.meta.keys || []).map((k) => k.toLowerCase());
+    state.templates = state.meta.templates;
+  }
+
+  async function loadTemplate(id) {
+    const t = await api(`/api/templates/${encodeURIComponent(id)}`);
+    state.id = id;
+    state.tpl = t;
+    state.tpl.widgets = (t.widgets || []).map((w) => Object.assign({ options: {} }, w));
+    state.selected = null;
+    setDirty(false);
+    fillTemplateSelect();
+    fillProfileForm();
+    renderCanvas();
+    renderProps();
+  }
+
+  function confirmDiscard() { return !state.dirty || confirm("Abandonner les modifications non enregistrées ?"); }
+
+  function payload() {
+    const t = clone(state.tpl);
+    delete t.id; delete t.builtin; delete t.modified;
+    return t;
+  }
+
+  async function save() {
+    try {
+      const saved = await api(`/api/editor/templates/${encodeURIComponent(state.id)}`, { method: "PUT", body: payload() });
+      await refreshLists();
+      state.tpl = saved;
+      state.tpl.widgets = saved.widgets.map((w) => Object.assign({ options: {} }, w));
+      setDirty(false);
+      fillTemplateSelect();
+      fillProfileForm();
+      renderCanvas();
+      renderProps();
+      toast("Profil enregistré : les téléphones qui l'affichent se rechargent");
+    } catch (e) {
+      toast("Enregistrement refusé : " + e.message);
+    }
+  }
+
+  function newTemplate(base) {
+    if (!confirmDiscard()) return;
+    const name = base ? `${base.name || "Profil"} (copie)` : "Nouveau profil";
+    state.id = uniqueTemplateId(base ? `${state.id}-copie` : "nouveau-profil");
+    state.tpl = base ? Object.assign(clone(base), { name, builtin: false, modified: false })
+      : { name, theme: "dark", orientation: "landscape", grid: { columns: 12, rows: 6 }, widgets: [] };
+    state.selected = null;
+    setDirty(true);
+    fillTemplateSelect();
+    fillProfileForm();
+    renderCanvas();
+    renderProps();
+    toast("Pensez à enregistrer le nouveau profil");
+  }
+
+  function exportTemplate() {
+    const blob = new Blob([JSON.stringify(payload(), null, 2)], { type: "application/json" });
+    const a = h("a", { href: URL.createObjectURL(blob), download: `${state.id}.json` });
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+
+  async function importTemplate(file) {
+    if (!file) return;
+    if (file.size > 256 * 1024) { toast("Fichier trop volumineux (256 Ko max)"); return; }
+    let data;
+    try { data = JSON.parse(await file.text()); } catch (_) { toast("Fichier JSON invalide"); return; }
+    if (!data || !Array.isArray(data.widgets)) { toast("Ce fichier n'est pas un profil PulseDeck"); return; }
+    if (!confirmDiscard()) return;
+    const id = uniqueTemplateId(data.name || file.name.replace(/\.json$/i, ""));
+    try {
+      // Le serveur valide et nettoie entièrement le contenu importé
+      await api(`/api/editor/templates/${encodeURIComponent(id)}`, { method: "PUT", body: data });
+      await refreshLists();
+      await loadTemplate(id);
+      toast(`Profil « ${state.tpl.name} » importé`);
+    } catch (e) { toast("Import refusé : " + e.message); }
+  }
+
+  async function deleteTemplate() {
+    const t = state.tpl;
+    const msg = t.builtin ? "Rétablir la version d'origine de ce profil livré ?" : `Supprimer définitivement le profil « ${t.name} » ?`;
+    if (!confirm(msg)) return;
+    if (!state.templates.some((x) => x.id === state.id)) { await refreshLists(); await loadTemplate(state.meta.active); return; }
+    try {
+      await api(`/api/editor/templates/${encodeURIComponent(state.id)}`, { method: "DELETE" });
+      await refreshLists();
+      setDirty(false);
+      await loadTemplate(t.builtin ? state.id : state.meta.active);
+      toast(t.builtin ? "Profil d'origine rétabli" : "Profil supprimé");
+    } catch (e) { toast(e.message); }
+  }
+
+  async function setDefault() {
+    if (state.dirty) { toast("Enregistrez d'abord le profil"); return; }
+    try {
+      await api("/api/editor/active", { method: "POST", body: { template: state.id } });
+      await refreshLists();
+      fillTemplateSelect();
+      fillProfileForm();
+      toast("Profil affiché par défaut sur les téléphones");
+    } catch (e) { toast(e.message); }
+  }
+
+  // --------------------------------------------------------------- données
+  function syncSubscriptions() {
+    if (!client) return;
+    const topics = new Set();
+    state.instances.forEach(({ inst }) => (inst.topics || []).forEach((t) => topics.add(t)));
+    const wanted = [...topics];
+    const current = [...client.topics];
+    const removed = current.filter((t) => !topics.has(t));
+    if (removed.length) client.unsubscribe(removed);
+    const added = wanted.filter((t) => !client.topics.has(t));
+    if (added.length) client.subscribe(added);
+  }
+
+  function startLiveData() {
+    client = new PulseClient();
+    client.onState((s) => {
+      $("status-dot").className = "status-dot " + s;
+      $("status").textContent = s === "open" ? "Aperçu avec les données en direct" : "Aperçu (données en attente…)";
+    });
+    for (const t of ["sensors", "history", "clock", "htop", "selfmon", "media", "audio"]) {
+      client.on(t, (d, topic) => {
+        lastData[topic] = d;
+        state.instances.forEach(({ inst }) => { if ((inst.topics || []).includes(topic)) safe(() => inst.onData(topic, d)); });
+      });
+    }
+    client.connect();
+    syncSubscriptions();
+  }
+
+  // ------------------------------------------------------------ événements
+  function bindUi() {
+    const palette = $("palette");
+    for (const type of state.meta.widget_types) {
+      const info = Props.TYPE_INFO[type] || { label: type, icon: "box" };
+      palette.appendChild(h("button", { type: "button", title: `Ajouter : ${info.label}`, onclick: () => addWidget(type) }, Icons.el(info.icon, 16), info.label));
+    }
+    $("tpl-select").addEventListener("change", async (e) => {
+      const id = e.target.value;
+      if (!confirmDiscard()) { e.target.value = state.id; return; }
+      await loadTemplate(id);
+    });
+    $("tpl-name").addEventListener("change", (e) => { state.tpl.name = e.target.value.trim() || "Sans titre"; setDirty(true); });
+    const gridInput = (key) => (e) => {
+      const v = Math.max(1, Math.min(state.meta.max_grid || 24, Math.round(Number(e.target.value) || 1)));
+      const g = grid();
+      const next = Object.assign({}, g, { [key]: v });
+      const outside = state.tpl.widgets.filter((w) => w.x + w.w > next.columns || w.y + w.h > next.rows);
+      if (outside.length) { e.target.value = g[key]; toast(`${outside.length} widget(s) dépasseraient : déplacez-les d'abord`); return; }
+      g[key] = v;
+      setDirty(true);
+      renderCanvas();
+      renderProps();
+    };
+    $("tpl-cols").addEventListener("change", gridInput("columns"));
+    $("tpl-rows").addEventListener("change", gridInput("rows"));
+    $("tpl-theme").addEventListener("change", (e) => {
+      state.tpl.theme = e.target.value;
+      document.documentElement.dataset.theme = e.target.value;
+      applyThemeColors();
+      setDirty(true);
+    });
+    $("btn-save").addEventListener("click", save);
+    $("btn-new").addEventListener("click", () => newTemplate(null));
+    $("btn-dup").addEventListener("click", () => newTemplate(state.tpl));
+    $("btn-export").addEventListener("click", exportTemplate);
+    $("btn-import").addEventListener("click", () => $("file-import").click());
+    $("file-import").addEventListener("change", (e) => { importTemplate(e.target.files[0]); e.target.value = ""; });
+    $("btn-delete").addEventListener("click", deleteTemplate);
+    $("btn-default").addEventListener("click", setDefault);
+    $("canvas").addEventListener("pointerdown", (e) => { if (e.target.closest(".ed-item") === null) select(null); });
+
+    document.addEventListener("keydown", (e) => {
+      const typing = /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName);
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); save(); return; }
+      if (typing) return;
+      if ((e.key === "Delete" || e.key === "Backspace") && state.selected) { e.preventDefault(); removeSelected(); }
+      if (e.key === "Escape") { $("icon-picker").hidden = true; select(null); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d" && state.selected) { e.preventDefault(); duplicateSelected(); }
+      // flèches : déplacement fin du widget sélectionné
+      const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+      const w = state.tpl.widgets.find((x) => x.id === state.selected);
+      if (w && arrows[e.key]) {
+        e.preventDefault();
+        const [dx, dy] = arrows[e.key];
+        const cand = e.shiftKey ? { x: w.x, y: w.y, w: w.w + dx, h: w.h + dy } : { x: w.x + dx, y: w.y + dy, w: w.w, h: w.h };
+        if (fits(cand, w.id)) { Object.assign(w, cand); setDirty(true); renderCanvas(); renderProps(); }
+      }
+    });
+    window.addEventListener("beforeunload", (e) => { if (state.dirty) { e.preventDefault(); e.returnValue = ""; } });
+  }
+
+  // ---------------------------------------------------------------- départ
+  (async function start() {
+    try {
+      await Icons.load();
+      await refreshLists();
+    } catch (e) {
+      document.body.replaceChildren(h("section.center", null, h("div.card", null,
+        h("h2", { text: "Éditeur indisponible" }),
+        h("p", { text: "Ouvrez l'éditeur depuis l'icône PulseDeck de la barre des tâches (clic droit → Personnaliser le dashboard)." }),
+        h("p.muted", { text: e.message }))));
+      return;
+    }
+    bindUi();
+    await loadTemplate(state.meta.active || (state.templates[0] && state.templates[0].id));
+    startLiveData();
+  })();
+})();

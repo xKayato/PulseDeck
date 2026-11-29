@@ -26,7 +26,7 @@
   async function loginWithPin(pin) {
     const r = await fetch("/api/login", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "X-PulseDeck": "1" },
       credentials: "same-origin",
       body: JSON.stringify({ pin: String(pin) }),
     });
@@ -37,7 +37,7 @@
 
   /** Appel API authentifié (cookie + Bearer si présent). */
   async function api(path, options = {}) {
-    const headers = Object.assign({}, options.headers || {});
+    const headers = Object.assign({ "X-PulseDeck": "1" }, options.headers || {});
     const t = storedToken();
     if (t) headers.Authorization = "Bearer " + t;
     if (options.body && typeof options.body !== "string") {

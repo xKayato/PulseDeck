@@ -25,6 +25,9 @@ namespace PulseDeck.Tray
             _iconPaused = DrawIcon(Color.FromArgb(138, 144, 160));
 
             var menu = new ContextMenuStrip();
+            var editorItem = new ToolStripMenuItem("Personnaliser le dashboard…", null, (s, e) => OpenUrl(_app.LocalUrl("/editor")));
+            editorItem.Font = new Font(editorItem.Font, FontStyle.Bold);
+            menu.Items.Add(editorItem);
             menu.Items.Add("Ouvrir le dashboard (ce PC)", null, (s, e) => OpenUrl(_app.LocalUrl("/dashboard")));
             _pauseItem = new ToolStripMenuItem("Mettre en pause", null, (s, e) => TogglePause());
             menu.Items.Add(_pauseItem);
@@ -39,7 +42,7 @@ namespace PulseDeck.Tray
                 ContextMenuStrip = menu,
                 Visible = true,
             };
-            _icon.DoubleClick += (s, e) => OpenUrl(_app.LocalUrl("/dashboard"));
+            _icon.DoubleClick += (s, e) => OpenUrl(_app.LocalUrl("/editor"));
         }
 
         private void TogglePause()

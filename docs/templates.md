@@ -1,5 +1,9 @@
 # Templates de dashboard (JSON)
 
+> La façon la plus simple de créer un profil est l'**éditeur HUD** : clic droit sur l'icône
+> PulseDeck de la barre des tâches → *Personnaliser le dashboard…* (ou double-clic sur l'icône).
+> Ce document décrit le format pour ceux qui préfèrent éditer ou partager le JSON.
+
 Les profils livrés sont dans `templates/*.json`. Les profils créés ou importés par l'utilisateur
 sont dans `%APPDATA%\PulseDeck\templates\` et priment sur les profils livrés de même identifiant.
 L'identifiant est le nom du fichier (`[a-z0-9_-]`, 64 caractères maximum).

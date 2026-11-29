@@ -59,6 +59,11 @@ namespace PulseDeck.Net
             Get("/api/settings", req => { RequireAuth(req); return HttpResponse.JsonBody(_app.Config.PublicView()); });
             Post("/api/settings", Settings);
             PrefixPost("/api/modules/", ToggleModule);
+            // Éditeur HUD : 127.0.0.1 uniquement
+            Get("/api/editor/meta", EditorMeta);
+            Post("/api/editor/active", EditorSetActive);
+            _prefix.Add(new KeyValuePair<string, Func<HttpRequest, Task<HttpResponse>>>("PUT /api/editor/templates/", r => Task.FromResult(EditorSave(r))));
+            _prefix.Add(new KeyValuePair<string, Func<HttpRequest, Task<HttpResponse>>>("DELETE /api/editor/templates/", r => Task.FromResult(EditorDelete(r))));
             PrefixGet("/static/", Static);
         }
 
@@ -77,6 +82,10 @@ namespace PulseDeck.Net
                 throw new HttpError(403, "hôte non autorisé");
             }
             string method = req.Method == "HEAD" ? "GET" : req.Method;
+            // Anti-CSRF : toute requête qui modifie quelque chose doit porter un en-tête personnalisé,
+            // impossible à envoyer depuis un autre site sans pré-vérification CORS (jamais accordée).
+            if ((method == "POST" || method == "PUT" || method == "DELETE") && req.Header("X-PulseDeck") != "1")
+                throw new HttpError(403, "en-tête X-PulseDeck requis");
             string key = method + " " + req.Path;
             if (_exact.TryGetValue(key, out var h)) return h(req);
             foreach (var p in _prefix)
@@ -286,6 +295,61 @@ namespace PulseDeck.Net
                 ["theme"] = t.Str("theme") ?? _app.Config.GetString("dashboard.theme", "dark"),
                 ["templates"] = _templates.List().Cast<object>().ToList(),
             });
+        }
+
+        // ------------------------------------------------------------- éditeur
+        private void RequireEditor(HttpRequest req)
+        {
+            RequireLocal(req);
+            RequireAuth(req);
+        }
+
+        private HttpResponse EditorMeta(HttpRequest req)
+        {
+            RequireEditor(req);
+            _app.Sensors.EnsureInitialized();
+            return HttpResponse.JsonBody(new JObj
+            {
+                ["widget_types"] = TemplateStore.WidgetTypes.Cast<object>().ToList(),
+                ["themes"] = TemplateStore.Themes.Cast<object>().ToList(),
+                ["action_kinds"] = Actions.ActionRunner.Kinds.Cast<object>().ToList(),
+                ["keys"] = Actions.Keyboard.AllowedKeys.Cast<object>().ToList(),
+                ["active"] = _app.Config.GetString("dashboard.template", "gaming-paysage"),
+                ["max_grid"] = (long)TemplateStore.MaxGrid,
+                ["gpus"] = _app.Sensors.Gpus.Select(g => (object)new JObj { ["id"] = g.Id, ["name"] = g.Name, ["integrated"] = g.Integrated }).ToList(),
+                ["templates"] = _templates.List().Cast<object>().ToList(),
+            });
+        }
+
+        private HttpResponse EditorSave(HttpRequest req)
+        {
+            RequireEditor(req);
+            string id = req.Path.Substring("/api/editor/templates/".Length);
+            JObj saved;
+            try { saved = _templates.Save(id, req.BodyJson()); }
+            catch (FormatException ex) { throw new HttpError(400, ex.Message); }
+            Log.Info($"Template enregistré : {id}");
+            _ = _app.Hub.PublishAsync("templates", new JObj { ["changed"] = id, ["ts"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() });
+            return HttpResponse.JsonBody(saved);
+        }
+
+        private HttpResponse EditorDelete(HttpRequest req)
+        {
+            RequireEditor(req);
+            string id = req.Path.Substring("/api/editor/templates/".Length);
+            if (!_templates.Delete(id)) throw new HttpError(404, _templates.IsBuiltin(id) ? "profil livré non modifié : rien à supprimer" : "profil introuvable");
+            Log.Info($"Template supprimé : {id}");
+            _ = _app.Hub.PublishAsync("templates", new JObj { ["changed"] = id, ["deleted"] = !_templates.IsBuiltin(id), ["ts"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() });
+            return HttpResponse.JsonBody(new JObj { ["ok"] = true, ["reverted"] = _templates.IsBuiltin(id) });
+        }
+
+        private HttpResponse EditorSetActive(HttpRequest req)
+        {
+            RequireEditor(req);
+            string id = req.BodyJson().Str("template");
+            if (_templates.Get(id) == null) throw new HttpError(404, "profil introuvable");
+            _app.Config.Set("dashboard.template", id);
+            return HttpResponse.JsonBody(new JObj { ["ok"] = true, ["active"] = id });
         }
 
         private HttpResponse TemplateById(HttpRequest req)

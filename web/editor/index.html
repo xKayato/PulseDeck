@@ -1,18 +1,80 @@
 <!doctype html>
-<html lang="fr">
+<html lang="fr" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
   <title>PulseDeck — Éditeur HUD</title>
+  <link rel="icon" href="/static/icons/app/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/shared/themes.css">
   <link rel="stylesheet" href="/static/shared/base.css">
+  <link rel="stylesheet" href="/static/dashboard/dashboard.css">
+  <link rel="stylesheet" href="/static/editor/editor.css">
 </head>
-<body>
-  <section class="center">
-    <div class="card">
-      <h1>Éditeur HUD</h1>
-      <p class="muted">L'éditeur drag &amp; drop arrive au jalon 5.</p>
+<body class="editor">
+  <header class="ed-top">
+    <strong class="ed-logo">PulseDeck <span class="muted">· Éditeur HUD</span></strong>
+    <label class="ed-inline">Profil
+      <select id="tpl-select" aria-label="Profil à éditer"></select>
+    </label>
+    <span id="tpl-badge" class="ed-badge" hidden></span>
+    <span class="ed-spacer"></span>
+    <button id="btn-new" type="button">Nouveau</button>
+    <button id="btn-dup" type="button">Dupliquer</button>
+    <button id="btn-import" type="button">Importer</button>
+    <button id="btn-export" type="button">Exporter</button>
+    <button id="btn-delete" type="button">Supprimer</button>
+    <button id="btn-default" type="button" title="Profil affiché par défaut sur les téléphones">Par défaut</button>
+    <button id="btn-save" type="button" class="primary">Enregistrer</button>
+    <input id="file-import" type="file" accept=".json,application/json" hidden>
+  </header>
+
+  <aside class="ed-left">
+    <h3>Profil</h3>
+    <label class="ed-field">Nom<input id="tpl-name" maxlength="60"></label>
+    <div class="ed-row2">
+      <label class="ed-field">Colonnes<input id="tpl-cols" type="number" min="1" max="24"></label>
+      <label class="ed-field">Lignes<input id="tpl-rows" type="number" min="1" max="24"></label>
     </div>
-  </section>
+    <label class="ed-field">Thème par défaut<select id="tpl-theme"></select></label>
+    <h3>Ajouter un widget</h3>
+    <div id="palette" class="ed-palette"></div>
+    <p class="ed-help muted">Glissez un widget pour le déplacer, tirez le coin pour le redimensionner.
+      <kbd>Suppr</kbd> retire le widget sélectionné, <kbd>Ctrl</kbd>+<kbd>S</kbd> enregistre.</p>
+  </aside>
+
+  <main class="ed-center">
+    <div id="canvas" class="ed-canvas">
+      <div id="cells" class="ed-grid ed-cells" aria-hidden="true"></div>
+      <div id="items" class="ed-grid ed-items"></div>
+    </div>
+    <p class="ed-status muted"><span id="status-dot" class="status-dot"></span> <span id="status">Aperçu avec les données en direct</span>
+      <span id="dirty" class="ed-dirty" hidden>● modifications non enregistrées</span></p>
+  </main>
+
+  <aside id="props" class="ed-right"></aside>
+
+  <div id="icon-picker" class="ed-modal" hidden>
+    <div class="card ed-modal-card">
+      <div class="ed-modal-head">
+        <input id="icon-search" type="search" placeholder="Rechercher une icône (anglais : mic, game, music…)" aria-label="Rechercher une icône">
+        <button id="icon-close" type="button">Fermer</button>
+      </div>
+      <div id="icon-grid" class="ed-icon-grid"></div>
+      <p class="muted ed-help">Icônes Lucide (licence ISC), embarquées localement.</p>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status"></div>
+
+  <script src="/static/shared/dom.js"></script>
+  <script src="/static/shared/ws-client.js"></script>
+  <script src="/static/shared/metrics.js"></script>
+  <script src="/static/shared/charts.js"></script>
+  <script src="/static/shared/icons.js"></script>
+  <script src="/static/dashboard/widgets.js"></script>
+  <script src="/static/dashboard/widgets-deck.js"></script>
+  <script src="/static/editor/editor-props.js"></script>
+  <script src="/static/editor/editor.js"></script>
 </body>
 </html>

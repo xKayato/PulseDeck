@@ -220,7 +220,14 @@
         }
       });
     }
-    client.subscribe(topics);
+    // Profil modifié depuis l'éditeur du PC : rechargement automatique
+    client.on("templates", (d) => {
+      if (d && d.changed === data.template.id) {
+        toast("Profil mis à jour depuis le PC");
+        setTimeout(() => location.reload(), 600);
+      }
+    });
+    client.subscribe(topics.concat("templates"));
     client.connect();
   }
 

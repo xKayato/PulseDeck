@@ -1,0 +1,274 @@
+/* PulseDeck — panneau de propriétés de l'éditeur (un formulaire par type de widget). */
+(function (global) {
+  "use strict";
+  const { h } = global.Dom;
+  const Icons = global.Icons;
+  const M = global.Metrics;
+
+  const TYPE_INFO = {
+    gauge: { label: "Jauge", icon: "gauge", size: [2, 2] },
+    value: { label: "Valeur", icon: "activity", size: [2, 1] },
+    card: { label: "Carte CPU/GPU/RAM", icon: "cpu", size: [3, 3] },
+    chart: { label: "Courbe", icon: "chart-line", size: [4, 3] },
+    clock: { label: "Horloge", icon: "clock", size: [2, 1] },
+    fps: { label: "FPS", icon: "gamepad-2", size: [2, 2] },
+    htop: { label: "Top applis", icon: "list", size: [4, 3] },
+    selfmon: { label: "Auto-monitoring", icon: "settings", size: [6, 4] },
+    media: { label: "Média", icon: "eighth-notes", size: [5, 3] },
+    button: { label: "Bouton", icon: "zap", size: [2, 2] },
+  };
+
+  const ACTION_LABELS = {
+    "keyboard.hotkey": "Raccourci clavier",
+    "media.play_pause": "Média : lecture / pause",
+    "media.next": "Média : suivant",
+    "media.prev": "Média : précédent",
+    "media.seek": "Média : avancer / reculer",
+    "audio.mic_toggle": "Micro : couper / rétablir",
+    "audio.mic_mute": "Micro : couper",
+    "audio.mic_unmute": "Micro : rétablir",
+    "audio.master_mute": "Sourdine générale",
+    "audio.master_volume": "Volume général",
+    "audio.app_mute": "Sourdine d'une application",
+    "audio.app_volume": "Volume d'une application",
+    "ui.switch_theme": "Changer de thème",
+    "ui.switch_template": "Changer de profil",
+  };
+  const THEME_LABELS = { dark: "Sombre", light: "Clair", oled: "OLED", neon: "Néon", cyberpunk: "Cyberpunk" };
+  const MODIFIERS = ["ctrl", "shift", "alt", "win"];
+
+  // ---------------------------------------------------------------- champs
+  function field(label, input) { return h("label.ed-field", null, label, input); }
+  function check(label, checked, onChange) {
+    const i = h("input", { type: "checkbox" });
+    i.checked = !!checked;
+    i.addEventListener("change", () => onChange(i.checked));
+    return h("label.ed-field.check", null, i, label);
+  }
+  function text(value, onChange, attrs) {
+    const i = h("input", Object.assign({ value: value ?? "" }, attrs || {}));
+    i.addEventListener("change", () => onChange(i.value.trim()));
+    return i;
+  }
+  function number(value, onChange, attrs) {
+    const i = h("input", Object.assign({ type: "number", value: value ?? "" }, attrs || {}));
+    i.addEventListener("change", () => onChange(i.value === "" ? undefined : Number(i.value)));
+    return i;
+  }
+  function select(options, value, onChange) {
+    const s = h("select");
+    for (const [v, label] of options) s.appendChild(h("option", { value: v, text: label, selected: v === value }));
+    s.addEventListener("change", () => onChange(s.value));
+    return s;
+  }
+  function setOpt(o, key, v) { if (v === undefined || v === "" || v === null) delete o[key]; else o[key] = v; }
+
+  function metricOptions(filter) {
+    return Object.entries(M.METRICS).filter(([k]) => !filter || filter(k)).map(([k, d]) => [k, `${d.long} (${k})`]);
+  }
+
+  // -------------------------------------------------------------- panneau
+  /**
+   * @param {HTMLElement} root
+   * @param {object} w widget sélectionné (muté directement)
+   * @param {object} env { meta, templates, grid, onChange(rebuild), onDelete, onDuplicate, pickIcon(current, cb) }
+   */
+  function render(root, w, env) {
+    root.replaceChildren();
+    if (!w) {
+      root.appendChild(h("p.ed-empty", null,
+        "Sélectionnez un widget pour le configurer, ou ajoutez-en un depuis la palette de gauche.", h("br"), h("br"),
+        "Les modifications sont visibles tout de suite dans l'aperçu ; ",
+        h("strong", { text: "Enregistrer" }), " les envoie aux téléphones, qui se rechargent automatiquement."));
+      return;
+    }
+    const o = (w.options = w.options || {});
+    const info = TYPE_INFO[w.type] || { label: w.type, icon: "box" };
+    const change = () => env.onChange();
+
+    root.appendChild(h("div.ed-props-head", null, Icons.el(info.icon, 20), h("strong", { text: info.label }), h("span.muted", { text: `#${w.id}` })));
+
+    // Position / taille
+    const g = env.grid;
+    const pos = (k, max) => number(w[k], (v) => { w[k] = Math.max(k === "w" || k === "h" ? 1 : 0, Math.min(max, Math.round(v ?? 0))); change(); },
+      { min: k === "w" || k === "h" ? 1 : 0, max });
+    root.appendChild(h("h3", { text: "Position (cases)" }));
+    root.appendChild(h("div.ed-row4", null,
+      field("X", pos("x", g.columns - 1)), field("Y", pos("y", g.rows - 1)),
+      field("Larg.", pos("w", g.columns)), field("Haut.", pos("h", g.rows))));
+
+    root.appendChild(h("h3", { text: "Affichage" }));
+    if (w.type !== "button") root.appendChild(field("Titre", text(o.label, (v) => { setOpt(o, "label", v); change(); }, { maxlength: 40, placeholder: "Titre par défaut" })));
+
+    const gpuSelect = () => field("GPU", select([["", "GPU sélectionné (réglages)"]].concat((env.meta.gpus || []).map((x) => [x.id, x.name + (x.integrated ? " (intégré)" : "")])),
+      o.gpu || "", (v) => { setOpt(o, "gpu", v); change(); }));
+    const thresholds = (metricKey) => {
+      const d = M.def(metricKey);
+      const th = o.thresholds || {};
+      const upd = (k) => (v) => {
+        const t = Object.assign({}, o.thresholds || {});
+        setOpt(t, k, v);
+        if (Object.keys(t).length) o.thresholds = t; else delete o.thresholds;
+        change();
+      };
+      return [
+        h("h3", { text: "Seuils d'alerte" }),
+        h("div.ed-row2", null,
+          field("Avertissement (orange)", number(th.warn, upd("warn"), { placeholder: d.thresholds ? String(d.thresholds.warn) : "aucun" })),
+          field("Critique (rouge)", number(th.crit, upd("crit"), { placeholder: d.thresholds ? String(d.thresholds.crit) : "aucun" }))),
+        h("p.ed-help.muted", { text: "Vide = seuil par défaut de la métrique." }),
+      ];
+    };
+
+    switch (w.type) {
+      case "gauge":
+      case "value":
+        root.appendChild(field("Métrique", select(metricOptions(), o.metric || "cpu.load", (v) => { o.metric = v; change(); })));
+        if ((o.metric || "").match(/^(gpu|vram)\./)) root.appendChild(gpuSelect());
+        root.append(...thresholds(o.metric || "cpu.load"));
+        break;
+      case "card":
+        root.appendChild(field("Type", select([["cpu", "Processeur"], ["gpu", "Carte graphique"], ["ram", "Mémoire"]], o.kind || "cpu", (v) => { o.kind = v; change(); })));
+        if (o.kind === "gpu") root.appendChild(gpuSelect());
+        root.append(...thresholds(o.kind === "gpu" ? "gpu.temp" : o.kind === "ram" ? "ram.pct" : "cpu.temp"));
+        break;
+      case "chart": {
+        const sel = new Set(o.metrics || ["cpu.load", "gpu.load"]);
+        const box = h("div.ed-checks");
+        for (const [k, label] of metricOptions((k) => !!M.def(k).history)) {
+          const i = h("input", { type: "checkbox" });
+          i.checked = sel.has(k);
+          i.addEventListener("change", () => {
+            if (i.checked) { if (sel.size >= 4) { i.checked = false; env.toast("4 courbes maximum"); return; } sel.add(k); } else sel.delete(k);
+            o.metrics = [...sel];
+            change();
+          });
+          box.appendChild(h("label", null, i, label.replace(/ \(.*\)$/, "")));
+        }
+        root.appendChild(h("h3", { text: "Courbes (4 max)" }));
+        root.appendChild(box);
+        root.appendChild(field("Fenêtre", select([["60", "1 minute"], ["120", "2 minutes"], ["300", "5 minutes"], ["900", "15 minutes"]], String(o.window || 120),
+          (v) => { o.window = Number(v); change(); })));
+        root.appendChild(h("p.ed-help.muted", { text: "L'historique serveur couvre la durée choisie dans les réglages (5 min par défaut)." }));
+        if ([...sel].some((k) => /^(gpu|vram)\./.test(k))) root.appendChild(gpuSelect());
+        break;
+      }
+      case "clock":
+        root.appendChild(check("Afficher les secondes", o.seconds, (v) => { o.seconds = v; change(); }));
+        root.appendChild(check("Afficher la date", o.date !== false, (v) => { o.date = v; change(); }));
+        break;
+      case "htop":
+        root.appendChild(h("div.ed-row2", null,
+          field("Nombre (X)", number(o.count || 8, (v) => { o.count = Math.max(1, Math.min(30, v || 8)); change(); }, { min: 1, max: 30 })),
+          field("Tri", select([["cpu", "CPU %"], ["ram", "RAM"], ["disk", "Disque"]], o.sortBy || "cpu", (v) => { o.sortBy = v; change(); }))));
+        root.appendChild(h("p.ed-help.muted", { text: "Rafraîchi toutes les 2,5 s, uniquement quand ce widget est affiché." }));
+        break;
+      case "selfmon":
+        root.appendChild(check("Afficher les modules (avec interrupteurs)", o.showModules !== false, (v) => { o.showModules = v; change(); }));
+        break;
+      case "media":
+        root.appendChild(check("Afficher le volume", o.showVolume !== false, (v) => { o.showVolume = v; change(); }));
+        break;
+      case "button":
+        renderButton(root, o, env, change);
+        break;
+    }
+
+    root.appendChild(h("div.ed-props-actions", null,
+      h("button", { type: "button", text: "Dupliquer", onclick: env.onDuplicate }),
+      h("button.danger", { type: "button", text: "Supprimer", onclick: env.onDelete })));
+  }
+
+  // ---------------------------------------------------------------- bouton
+  function renderButton(root, o, env, change) {
+    root.appendChild(field("Libellé", text(o.label, (v) => { setOpt(o, "label", v); change(); }, { maxlength: 40 })));
+    const iconBtn = h("button.ed-icon-btn", { type: "button" }, Icons.el(o.icon || "zap", 22), h("span", { text: o.icon || "zap" }), h("span.muted", { text: "— changer" }));
+    iconBtn.addEventListener("click", () => env.pickIcon(o.icon, (name) => { o.icon = name; change(true); }));
+    root.appendChild(field("Icône", iconBtn));
+    const color = h("input", { type: "color", value: o.color || "#4f8cff" });
+    const colorText = h("input", { value: o.color || "", placeholder: "couleur du thème", maxlength: 7 });
+    color.addEventListener("input", () => { colorText.value = color.value; o.color = color.value; change(); });
+    colorText.addEventListener("change", () => {
+      const v = colorText.value.trim();
+      if (/^#[0-9a-fA-F]{6}$/.test(v)) { o.color = v; color.value = v; } else { delete o.color; colorText.value = ""; }
+      change();
+    });
+    root.appendChild(field("Couleur", h("div.ed-color", null, color, colorText)));
+
+    root.appendChild(h("h3", { text: "Action" }));
+    const a = (o.action = o.action || { kind: "audio.mic_toggle" });
+    const kinds = (env.meta.action_kinds || Object.keys(ACTION_LABELS)).map((k) => [k, ACTION_LABELS[k] || k]);
+    root.appendChild(field("Type d'action", select(kinds, a.kind, (v) => {
+      o.action = { kind: v };
+      if (v === "keyboard.hotkey") o.action.keys = ["ctrl", "shift", "f13"];
+      if (v === "audio.app_mute" || v === "audio.app_volume") o.action.process = "Discord.exe";
+      if (v === "audio.master_volume" || v === "audio.app_volume") o.action.delta = 5;
+      if (v === "media.seek") o.action.delta_s = 10;
+      if (v === "ui.switch_theme") o.action.theme = "next";
+      change(true);
+    })));
+
+    switch (a.kind) {
+      case "keyboard.hotkey": {
+        const keys = (a.keys || []).map((k) => k.toLowerCase());
+        const mods = new Set(keys.filter((k) => MODIFIERS.includes(k)));
+        let main = keys.find((k) => !MODIFIERS.includes(k)) || "";
+        const update = () => { a.keys = [...MODIFIERS.filter((m) => mods.has(m)), ...(main ? [main] : [])]; change(); };
+        const box = h("div.ed-checks");
+        for (const m of MODIFIERS) {
+          const i = h("input", { type: "checkbox" });
+          i.checked = mods.has(m);
+          i.addEventListener("change", () => { if (i.checked) mods.add(m); else mods.delete(m); update(); });
+          box.appendChild(h("label", null, i, m === "win" ? "Win" : m[0].toUpperCase() + m.slice(1)));
+        }
+        root.appendChild(box);
+        const others = (env.meta.keys || []).filter((k) => !MODIFIERS.includes(k)).sort(keySort);
+        root.appendChild(field("Touche", select([["", "(aucune)"]].concat(others.map((k) => [k, keyLabel(k)])), main, (v) => { main = v; update(); })));
+        root.appendChild(h("p.ed-help.muted", null, "Liste blanche : lettres et chiffres uniquement avec Ctrl, Alt ou Win. ",
+          "F13 à F24 sont idéales : aucun conflit avec les jeux. ",
+          "Si un jeu tourne en administrateur, Windows bloque les touches simulées : préférez une action audio/média."));
+        break;
+      }
+      case "audio.app_mute":
+      case "audio.app_volume":
+        root.appendChild(field("Exécutable (ex. Discord.exe)", text(a.process, (v) => { a.process = v; change(); }, { maxlength: 64 })));
+        if (a.kind === "audio.app_volume") volumeFields(root, a, change);
+        break;
+      case "audio.master_volume":
+        volumeFields(root, a, change);
+        break;
+      case "media.seek":
+        root.appendChild(field("Décalage (secondes, négatif = reculer)", number(a.delta_s ?? 10, (v) => { a.delta_s = v ?? 10; change(); }, { min: -600, max: 600 })));
+        break;
+      case "ui.switch_theme":
+        root.appendChild(field("Thème", select([["next", "Thème suivant"]].concat(Object.entries(THEME_LABELS)), a.theme || "next", (v) => { a.theme = v; change(); })));
+        break;
+      case "ui.switch_template":
+        root.appendChild(field("Profil", select(env.templates.map((t) => [t.id, t.name]), a.template || "", (v) => { a.template = v; change(); })));
+        break;
+    }
+  }
+
+  function volumeFields(root, a, change) {
+    const mode = a.level !== undefined ? "level" : "delta";
+    root.appendChild(h("div.ed-row2", null,
+      field("Mode", select([["delta", "Ajuster (±)"], ["level", "Fixer (%)"]], mode, (v) => {
+        const val = a.level ?? a.delta ?? 5;
+        delete a.level; delete a.delta;
+        a[v] = v === "level" ? Math.max(0, val) : val;
+        change(true);
+      })),
+      field(mode === "level" ? "Niveau %" : "Pas (%)", number(a[mode] ?? 5, (v) => { a[mode] = v ?? 0; change(); }, { min: mode === "level" ? 0 : -100, max: 100 }))));
+  }
+
+  function keySort(a, b) {
+    const rank = (k) => (/^f\d+$/.test(k) ? 0 : /^[a-z]$/.test(k) ? 1 : /^\d$/.test(k) ? 2 : k.startsWith("media") || k.startsWith("volume") ? 4 : 3);
+    const r = rank(a) - rank(b);
+    if (r) return r;
+    const na = parseInt(a.slice(1), 10), nb = parseInt(b.slice(1), 10);
+    return /^f\d+$/.test(a) && /^f\d+$/.test(b) ? na - nb : a.localeCompare(b);
+  }
+  function keyLabel(k) { return /^[a-z]$/.test(k) ? k.toUpperCase() : /^f\d+$/.test(k) ? k.toUpperCase() : k; }
+
+  global.EditorProps = { render, TYPE_INFO };
+})(window);

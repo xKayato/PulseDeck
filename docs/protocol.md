@@ -114,6 +114,16 @@ refermée après 30 s d'inutilité.
 | `POST /api/media` `{"cmd":"play_pause"\|"next"\|"prev"\|"seek","delta_s":10}` | token | Contrôle de la lecture (SMTC) |
 | `POST /api/audio` `{"volume":0-100, "mute_toggle":true, "mic_toggle":true}` | token | Volume général, sourdine, micro |
 | `GET /api/media/thumb?v=hash` | token | Pochette du média en cours |
+| `GET /api/editor/meta` | token + 127.0.0.1 | Types de widgets, actions, touches autorisées, GPU, profils |
+| `PUT /api/editor/templates/{id}` | token + 127.0.0.1 | Enregistre un profil (validé et nettoyé côté serveur) |
+| `DELETE /api/editor/templates/{id}` | token + 127.0.0.1 | Supprime un profil utilisateur (un profil livré revient à l'original) |
+| `POST /api/editor/active` `{"template":id}` | token + 127.0.0.1 | Profil affiché par défaut sur les téléphones |
+
+**Anti-CSRF** : toute requête `POST`, `PUT` ou `DELETE` doit porter l'en-tête `X-PulseDeck: 1`.
+Un site tiers ne peut pas l'ajouter sans pré-vérification CORS, et PulseDeck n'en accorde jamais.
+
+Le topic **`templates`** est publié à chaque enregistrement (`{"changed": id}`) : les dashboards
+qui affichent ce profil se rechargent automatiquement.
 | `GET /api/templates` · `GET /api/templates/{id}` | token | Profils disponibles / un profil |
 | `GET /api/settings` | token | Configuration (sans secrets) |
 | `POST /api/settings` `{"sensors.gpu":"auto"\|id, "sensors.history_seconds":120\|300\|900}` | token | Réglages (liste blanche) |

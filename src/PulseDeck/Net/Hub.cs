@@ -34,7 +34,7 @@ namespace PulseDeck.Net
         // ------------------------------------------------------------------ topics
         public HashSet<string> KnownTopics()
         {
-            var set = new HashSet<string>(StringComparer.Ordinal) { "modules" };
+            var set = new HashSet<string>(StringComparer.Ordinal) { "modules", "templates" };
             foreach (var c in _app.Scheduler.Collectors)
             {
                 set.Add(c.Topic);
