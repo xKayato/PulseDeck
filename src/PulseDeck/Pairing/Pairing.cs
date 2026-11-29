@@ -13,18 +13,28 @@ namespace PulseDeck.Pairing
             public string Ip;
             public string Url;          // avec token : à n'afficher que sur le PC
             public string PublicUrl;    // sans token : à saisir à la main + PIN
+            public string Category;     // public | private | domain | null (inconnu)
+            public bool IsPublic => Category == NetworkCategory.Public;
         }
+
+        public const string PublicWarning =
+            "Ce réseau est en profil « Public » : le pare-feu bloque le téléphone. S'il s'agit de votre réseau " +
+            "domestique, passez-le en « Privé » : Paramètres → Réseau et Internet → votre connexion → Type de profil réseau.";
 
         public static List<Link> Build(PulseApp app)
         {
             var ips = app.BoundAddresses.Where(a => a != "127.0.0.1" && a != "0.0.0.0").ToList();
             if (ips.Count == 0 || app.BoundAddresses.Contains("0.0.0.0")) ips = NetInfo.PrivateIPv4Addresses();
-            return ips.Select(ip => new Link
+            var categories = NetworkCategory.ByIp();
+            var links = ips.Select(ip => new Link
             {
                 Ip = ip,
                 Url = $"http://{ip}:{app.Port}/auth?token={Uri.EscapeDataString(app.Config.Token)}",
                 PublicUrl = $"http://{ip}:{app.Port}/dashboard",
+                Category = categories.TryGetValue(ip, out var c) ? c : null,
             }).ToList();
+            // Les réseaux privés d'abord (ce sont ceux que le téléphone peut joindre)
+            return links.OrderBy(l => l.IsPublic ? 1 : 0).ToList();
         }
     }
 }

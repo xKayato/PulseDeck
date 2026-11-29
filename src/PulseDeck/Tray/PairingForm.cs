@@ -14,6 +14,11 @@ namespace PulseDeck.Tray
         private readonly ComboBox _ips = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
         private readonly Label _url = new Label { AutoSize = false, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter };
         private readonly Label _pin = new Label { AutoSize = false, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter };
+        private readonly Label _warn = new Label
+        {
+            AutoSize = false, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter,
+            ForeColor = Color.FromArgb(245, 166, 35), Visible = false,
+        };
 
         public PairingForm(PulseApp app)
         {
@@ -24,7 +29,7 @@ namespace PulseDeck.Tray
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
             MinimizeBox = false;
-            ClientSize = new Size(380, 560);
+            ClientSize = new Size(400, 640);
             Font = new Font("Segoe UI", 10f);
             BackColor = Color.FromArgb(23, 26, 33);
             ForeColor = Color.FromArgb(232, 234, 240);
@@ -58,13 +63,15 @@ namespace PulseDeck.Tray
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 32));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 26));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 76));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
             layout.Controls.Add(help, 0, 0);
             layout.Controls.Add(_qr, 0, 1);
             layout.Controls.Add(_ips, 0, 2);
             layout.Controls.Add(_url, 0, 3);
             layout.Controls.Add(_pin, 0, 4);
-            layout.Controls.Add(buttons, 0, 5);
+            layout.Controls.Add(_warn, 0, 5);
+            layout.Controls.Add(buttons, 0, 6);
             Controls.Add(layout);
 
             _ips.SelectedIndexChanged += (s, e) => Render();
@@ -79,7 +86,8 @@ namespace PulseDeck.Tray
             string previous = Current?.Ip;
             _links = PairingLinks.Build(_app).ToArray();
             _ips.Items.Clear();
-            foreach (var l in _links) _ips.Items.Add(l.Ip + (l == _links.First() ? "  (interface principale)" : ""));
+            foreach (var l in _links)
+                _ips.Items.Add(l.Ip + (l.IsPublic ? "  (réseau Public : bloqué)" : l == _links.First() ? "  (interface principale)" : ""));
             int idx = keepIp ? Array.FindIndex(_links, l => l.Ip == previous) : 0;
             if (_links.Length > 0) _ips.SelectedIndex = Math.Max(0, idx);
             _ips.Visible = _links.Length > 1;
@@ -97,6 +105,8 @@ namespace PulseDeck.Tray
                 return;
             }
             _url.Text = link.PublicUrl;
+            _warn.Text = link.IsPublic ? "⚠ " + PairingLinks.PublicWarning : "";
+            _warn.Visible = link.IsPublic;
             var old = _qr.Image;
             _qr.Image = QrCode.EncodeText(link.Url, QrCode.Ecc.Medium).ToBitmap(8);
             old?.Dispose();

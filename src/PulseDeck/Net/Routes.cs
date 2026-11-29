@@ -335,6 +335,8 @@ namespace PulseDeck.Net
                 {
                     ["ip"] = l.Ip,
                     ["url"] = l.PublicUrl,
+                    ["category"] = l.Category,
+                    ["warning"] = l.IsPublic ? Pairing.PairingLinks.PublicWarning : null,
                     ["qr"] = "/api/editor/qr.svg?ip=" + Uri.EscapeDataString(l.Ip),
                 }).ToList(),
             });

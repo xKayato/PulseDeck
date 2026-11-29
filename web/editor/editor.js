@@ -276,8 +276,13 @@
       if (!l) { $("pair-url").textContent = "aucun réseau local détecté"; $("pair-qr").removeAttribute("src"); return; }
       $("pair-qr").src = l.qr + "&t=" + Date.now();
       $("pair-url").textContent = l.url;
+      $("pair-warn").textContent = l.warning ? "⚠ " + l.warning : "";
+      $("pair-warn").hidden = !l.warning;
     };
-    sel.replaceChildren(...p.links.map((l, i) => h("option", { value: i, text: l.ip + (i === 0 ? " (interface principale)" : "") })));
+    sel.replaceChildren(...p.links.map((l, i) => h("option", {
+      value: i,
+      text: l.ip + (l.category === "public" ? " (réseau Public : bloqué)" : i === 0 ? " (interface principale)" : ""),
+    })));
     sel.hidden = p.links.length < 2;
     sel.onchange = () => show(Number(sel.value));
     $("pair-pin").textContent = p.pin;
