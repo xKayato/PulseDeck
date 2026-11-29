@@ -16,6 +16,7 @@
     selfmon: { label: "Auto-monitoring", icon: "settings", size: [6, 4] },
     media: { label: "Média", icon: "eighth-notes", size: [5, 3] },
     button: { label: "Bouton", icon: "zap", size: [2, 2] },
+    discord: { label: "Discord vocal", icon: "headphones", size: [3, 4] },
   };
 
   const ACTION_LABELS = {
@@ -32,6 +33,8 @@
     "audio.app_mute": "Sourdine d'une application",
     "audio.app_volume": "Volume d'une application",
     "ui.switch_theme": "Changer de thème",
+    "discord.toggle_mute": "Discord : couper / rétablir mon micro",
+    "discord.toggle_deafen": "Discord : couper / rétablir mon casque",
     "ui.switch_template": "Changer de profil",
     "macro": "Macro (suite d'actions)",
   };
@@ -203,6 +206,11 @@
         break;
       case "media":
         root.appendChild(check("Afficher le volume", o.showVolume !== false, (v) => { o.showVolume = v; change(); }));
+        break;
+      case "discord":
+        root.appendChild(check("Afficher les participants (qui parle)", o.showMembers !== false, (v) => { o.showMembers = v; change(); }));
+        root.appendChild(check("Boutons micro / casque", o.showControls !== false, (v) => { o.showControls = v; change(); }));
+        root.appendChild(h("p.ed-help.muted", { text: "Nécessite la configuration Discord (bouton « Discord » en haut de l'éditeur)." }));
         break;
       case "button":
         renderButton(root, o, env, change);

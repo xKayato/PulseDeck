@@ -92,6 +92,16 @@ kbd { font-family: var(--font-num); font-size: 11px; padding: 1px 5px; border: 1
 .ed-empty { color: var(--muted); line-height: 1.6; margin-top: 16px; }
 .ed-error { color: var(--crit); font-size: 12px; min-height: 1.2em; }
 
+/* -------------------------------------------------------------- Discord */
+.ed-discord { width: min(560px, 94vw); max-height: 94vh; overflow: auto; }
+.ed-discord ol { padding-left: 18px; margin: 4px 0 10px; }
+.ed-discord li { margin-bottom: 4px; }
+.ed-discord code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
+.ed-discord .ed-props-actions { align-items: center; }
+.ed-discord .ed-spacer { flex: 1; }
+#dc-status.ok { color: var(--ok); }
+#dc-status.err { color: var(--crit); }
+
 /* --------------------------------------------------------------- macros */
 .ed-steps { display: flex; flex-direction: column; gap: 6px; }
 .ed-step { border: 1px solid var(--border); border-radius: 10px; padding: 6px 8px 2px; background: var(--surface-2); }

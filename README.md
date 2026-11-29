@@ -39,9 +39,10 @@ installer.**
 | **Top applis** | Façon htop : X premiers par CPU, RAM ou disque, regroupés par exécutable |
 | **Auto-monitoring** | Consommation de PulseDeck et coût (ms) de chaque module, avec un interrupteur ON/OFF par module |
 | **Média** | Titre, artiste, application, pochette, progression ; lecture/pause, piste, ±10 s, volume (tous navigateurs et lecteurs : Chrome, Firefox, Zen, Edge, Spotify, VLC…) |
-| **Stream Deck** | Boutons avec 228 icônes : micro, sourdine, volume par application (ex. Discord), média, raccourcis clavier en liste blanche, thème, profil |
-| **Interface** | 5 thèmes (Sombre, Clair, OLED, Néon, Cyberpunk), alertes par seuils (orange/rouge + pulsation), paysage et portrait, plein écran, anti-veille |
-| **Éditeur HUD** | Grille drag & drop sur le PC, propriétés, profils JSON (import/export), aperçu en direct |
+| **Stream Deck** | Boutons avec 228 icônes : micro, sourdine, volume par application, média, raccourcis clavier en liste blanche, thème, profil, **macros** (jusqu'à 20 étapes avec pauses) |
+| **Discord** | Statut vocal (salon, participants, qui parle, micro/casque coupés) et boutons micro/casque Discord via l'API locale officielle (configuration unique dans l'éditeur) |
+| **Interface** | 5 thèmes (Sombre, Clair, OLED, Néon, Cyberpunk), couleur et sous-titre par widget, alertes par seuils (orange/rouge + pulsation), paysage et portrait, glisser gauche/droite pour changer de profil, plein écran, anti-veille |
+| **Éditeur HUD** | Grille drag & drop jusqu'à 48 × 48 cases, propriétés, profils JSON (import/export), aperçu en direct, **coût mesuré de chaque widget avant de l'ajouter** |
 
 ## Installation
 
@@ -180,8 +181,9 @@ contient lui-même **aucune fonctionnalité d'IA**. Détails dans [CREDITS.md](C
 
 ## Confidentialité
 
-Aucune télémétrie, aucune donnée personnelle collectée, aucune connexion à Internet. Tout reste
-entre votre PC et votre écran, sur votre réseau local.
+Aucune télémétrie, aucune donnée personnelle collectée. Tout reste entre votre PC et votre écran,
+sur votre réseau local. Seule exception, optionnelle : le module Discord échange son jeton
+d'autorisation avec discord.com (voir [CREDITS.md](CREDITS.md)).
 
 ## Feuille de route
 

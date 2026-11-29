@@ -42,6 +42,7 @@ namespace PulseDeck.Core
                 ["processes"] = true,
                 ["media"] = true,
                 ["audio"] = true,
+                ["discord"] = true,
                 // Actif par défaut : ne fait rien tant que PresentMon n'est pas installé
                 // et qu'aucun écran n'affiche de FPS
                 ["presentmon"] = true,
@@ -51,6 +52,15 @@ namespace PulseDeck.Core
             {
                 ["gpu"] = "auto",          // "auto" (GPU dédié) ou "luid:0x..."
                 ["history_seconds"] = 300L, // 120 / 300 / 900
+            },
+            // Module Discord : application créée par l'utilisateur (secrets locaux, jamais exposés par l'API)
+            ["discord"] = new JObj
+            {
+                ["client_id"] = "",
+                ["client_secret"] = "",
+                ["access_token"] = "",
+                ["refresh_token"] = "",
+                ["expires_at"] = 0L,
             },
             ["dashboard"] = new JObj
             {
@@ -200,6 +210,7 @@ namespace PulseDeck.Core
                 var sec = copy.Obj("security");
                 sec.Remove("token");
                 sec.Remove("pin");
+                copy.Remove("discord"); // secret et jetons Discord : jamais renvoyés
                 return copy;
             }
         }

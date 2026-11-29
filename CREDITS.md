@@ -61,6 +61,9 @@ n'est approuvé par aucun d'eux. Les mémoires partagées d'Afterburner et de HW
 ## Confidentialité (RGPD)
 
 PulseDeck ne collecte aucune donnée personnelle, n'a pas de télémétrie, n'utilise pas de cookie
-tiers et ne contacte aucun serveur externe. Toutes les données restent sur le réseau local, entre
+tiers et ne contacte aucun serveur externe. **Seule exception, et seulement si vous l'activez** :
+le module Discord échange son jeton d'autorisation avec `discord.com` (OAuth). Votre secret et vos
+jetons restent sur votre PC. Les informations vocales (salon, participants) sont lues localement
+dans l'application Discord et ne transitent que vers vos propres écrans. Toutes les données restent sur le réseau local, entre
 le PC et l'écran de l'utilisateur. Le seul cookie (`pd_token`) est un cookie technique
 d'authentification, strictement nécessaire, valable sur le réseau local uniquement.

@@ -19,6 +19,7 @@ namespace PulseDeck.Actions
             "audio.mic_toggle", "audio.mic_mute", "audio.mic_unmute",
             "audio.master_mute", "audio.master_volume",
             "audio.app_mute", "audio.app_volume",
+            "discord.toggle_mute", "discord.toggle_deafen",
             "ui.switch_template", "ui.switch_theme",
             "macro",
         };
@@ -131,6 +132,15 @@ namespace PulseDeck.Actions
                     break;
                 case "audio.app_volume":
                     result["sessions"] = (long)CoreAudio.SetAppVolume(action.Str("process"), Level(action, "level"), Level(action, "delta"), null);
+                    break;
+                case "discord.toggle_mute":
+                case "discord.toggle_deafen":
+                    // API locale de Discord (pas de touche simulée : fonctionne en jeu)
+                    await _app.Discord.EnsureConnectedAsync().ConfigureAwait(false);
+                    if (kind == "discord.toggle_mute") await _app.Discord.SetVoiceAsync(!_app.Discord.SelfMute, null).ConfigureAwait(false);
+                    else await _app.Discord.SetVoiceAsync(null, !_app.Discord.SelfDeaf).ConfigureAwait(false);
+                    result["self_mute"] = _app.Discord.SelfMute;
+                    result["self_deaf"] = _app.Discord.SelfDeaf;
                     break;
                 case "ui.switch_template":
                 case "ui.switch_theme":

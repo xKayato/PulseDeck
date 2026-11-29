@@ -293,6 +293,46 @@
   }
   $("pair-close").addEventListener("click", () => { $("pairing").hidden = true; $("pair-qr").removeAttribute("src"); });
 
+  // --------------------------------------------------------------- Discord
+  function showDiscordStatus(s) {
+    const el = $("dc-status");
+    el.className = "ed-help " + (s.connected ? "ok" : s.error ? "err" : "");
+    el.textContent = s.connected ? `✔ Connecté à Discord${s.user ? " : " + s.user : ""}`
+      : s.authorized ? "Autorisé — connexion à la prochaine utilisation" + (s.error ? ` (${s.error})` : "")
+      : s.configured ? "Configuré — cliquez sur Connecter" + (s.error ? ` (${s.error})` : "")
+      : "Non configuré";
+  }
+  async function openDiscord() {
+    try {
+      const s = await api("/api/editor/discord");
+      $("dc-id").value = s.client_id || "";
+      $("dc-secret").value = "";
+      $("dc-secret").placeholder = s.has_secret ? "(enregistré — laisser vide pour le garder)" : "";
+      $("dc-redirect").textContent = s.redirect_uri;
+      showDiscordStatus(s);
+      $("discord").hidden = false;
+    } catch (e) { toast(e.message); }
+  }
+  $("dc-close").addEventListener("click", () => { $("discord").hidden = true; });
+  $("dc-save").addEventListener("click", async () => {
+    try {
+      showDiscordStatus(await api("/api/editor/discord", { method: "POST", body: { client_id: $("dc-id").value.trim(), client_secret: $("dc-secret").value.trim() } }));
+      $("dc-secret").value = "";
+      toast("Configuration Discord enregistrée");
+    } catch (e) { toast(e.message); }
+  });
+  $("dc-connect").addEventListener("click", async () => {
+    $("dc-status").className = "ed-help";
+    $("dc-status").textContent = "Regardez Discord : une fenêtre d'autorisation s'est ouverte…";
+    try { showDiscordStatus(await api("/api/editor/discord/connect", { method: "POST", body: {} })); }
+    catch (e) { $("dc-status").className = "ed-help err"; $("dc-status").textContent = e.message; }
+  });
+  $("dc-forget").addEventListener("click", async () => {
+    if (!confirm("Oublier l'autorisation Discord sur ce PC ?")) return;
+    try { showDiscordStatus(await api("/api/editor/discord/forget", { method: "POST", body: {} })); } catch (e) { toast(e.message); }
+  });
+  $("btn-discord").addEventListener("click", openDiscord);
+
   // ------------------------------------------------------------- profils
   function fillProfileForm() {
     const t = state.tpl, g = grid();
@@ -445,7 +485,11 @@
       case "media": return ["media", "audio"];
       case "clock": return ["clock"];
       case "selfmon": return ["selfmon"];
-      case "button": return /^audio\.(mic|master_mute)/.test((o.action || {}).kind || "") ? ["audio"] : [];
+      case "discord": return ["discord"];
+      case "button": {
+        const k = (o.action || {}).kind || "";
+        return /^audio\.(mic|master_mute)/.test(k) ? ["audio"] : k.startsWith("discord.") ? ["discord"] : [];
+      }
       default: return [];
     }
   }

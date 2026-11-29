@@ -46,12 +46,15 @@ namespace PulseDeck
             Scheduler.Register(new MediaCollector(this, Smtc));
             Audio = new AudioCollector(this);
             Scheduler.Register(Audio);
+            Discord = new global::PulseDeck.Discord.DiscordRpc(config);
+            Scheduler.Register(new DiscordCollector(this, Discord));
             Scheduler.Register(new SelfMonCollector(this));
             Actions = new Actions.ActionRunner(this);
             Templates = new TemplateStore();
         }
 
         public Media.Smtc Smtc { get; }
+        public global::PulseDeck.Discord.DiscordRpc Discord { get; }
         public AudioCollector Audio { get; }
         public Actions.ActionRunner Actions { get; }
         public TemplateStore Templates { get; }

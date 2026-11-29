@@ -20,6 +20,7 @@
     <span id="tpl-badge" class="ed-badge" hidden></span>
     <span class="ed-spacer"></span>
     <button id="btn-phone" type="button" title="Afficher le QR Code pour connecter un téléphone">📱 Connecter un téléphone</button>
+    <button id="btn-discord" type="button" title="Statut vocal et boutons Discord">Discord</button>
     <button id="btn-new" type="button">Nouveau</button>
     <button id="btn-dup" type="button">Dupliquer</button>
     <button id="btn-import" type="button">Importer</button>
@@ -78,6 +79,33 @@
       <p class="muted ed-help">Le QR Code contient la clé d'accès : ne le partagez pas. En cas de doute, menu de la barre
         des tâches → Sécurité → Nouveau PIN et token.</p>
       <button id="pair-close" type="button">Fermer</button>
+    </div>
+  </div>
+
+  <div id="discord" class="ed-modal" hidden>
+    <div class="card ed-modal-card ed-discord">
+      <h2 style="margin:0 0 6px">Discord : statut vocal et boutons</h2>
+      <p class="muted ed-help">PulseDeck utilise l'API locale officielle de Discord : rien n'est injecté dans Discord.
+        Configuration unique, environ 2 minutes :</p>
+      <ol class="ed-help">
+        <li>Ouvrez <strong>discord.com/developers/applications</strong> → <em>New Application</em> (nom : PulseDeck).</li>
+        <li>Onglet <strong>OAuth2</strong> : copiez le <em>Client ID</em> et le <em>Client Secret</em> (Reset Secret),
+          puis dans <em>Redirects</em>, ajoutez <code id="dc-redirect">http://localhost</code> et enregistrez.</li>
+        <li>Collez-les ci-dessous, cliquez sur <strong>Enregistrer</strong> puis sur <strong>Connecter</strong> :
+          Discord affiche une demande d'autorisation, acceptez-la.</li>
+      </ol>
+      <label class="ed-field">Client ID<input id="dc-id" inputmode="numeric" maxlength="25" autocomplete="off"></label>
+      <label class="ed-field">Client Secret<input id="dc-secret" type="password" maxlength="100" autocomplete="off" placeholder="(inchangé)"></label>
+      <p id="dc-status" class="ed-help" role="status"></p>
+      <p class="muted ed-help">Le secret et les jetons restent sur ce PC (%APPDATA%\PulseDeck) et ne sont jamais envoyés
+        aux téléphones. Seule connexion Internet de PulseDeck : l'échange du jeton avec discord.com.</p>
+      <div class="ed-props-actions">
+        <button id="dc-save" type="button">Enregistrer</button>
+        <button id="dc-connect" type="button" class="primary">Connecter</button>
+        <button id="dc-forget" type="button">Oublier</button>
+        <span class="ed-spacer"></span>
+        <button id="dc-close" type="button">Fermer</button>
+      </div>
     </div>
   </div>
 

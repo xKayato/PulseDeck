@@ -62,6 +62,11 @@ namespace PulseDeck.Net
             // Éditeur HUD : 127.0.0.1 uniquement
             Get("/api/editor/meta", EditorMeta);
             Get("/api/editor/pairing", EditorPairing);
+            Get("/api/editor/discord", req => { RequireEditor(req); return HttpResponse.JsonBody(DiscordStatus()); });
+            Post("/api/editor/discord", DiscordSave);
+            _exact["POST /api/editor/discord/connect"] = DiscordConnect;
+            Post("/api/editor/discord/forget", req => { RequireEditor(req); _app.Discord.Forget(); return HttpResponse.JsonBody(DiscordStatus()); });
+            _exact["POST /api/discord"] = DiscordCommand;
             Get("/api/editor/qr.svg", EditorQr);
             Post("/api/editor/active", EditorSetActive);
             _prefix.Add(new KeyValuePair<string, Func<HttpRequest, Task<HttpResponse>>>("PUT /api/editor/templates/", r => Task.FromResult(EditorSave(r))));
@@ -321,6 +326,79 @@ namespace PulseDeck.Net
                 ["gpus"] = _app.Sensors.Gpus.Select(g => (object)new JObj { ["id"] = g.Id, ["name"] = g.Name, ["integrated"] = g.Integrated }).ToList(),
                 ["templates"] = _templates.List().Cast<object>().ToList(),
             });
+        }
+
+        // --------------------------------------------------------------- Discord
+        private JObj DiscordStatus()
+        {
+            var d = _app.Discord;
+            return new JObj
+            {
+                ["client_id"] = d.ClientId,
+                ["has_secret"] = !string.IsNullOrEmpty(_app.Config.GetString("discord.client_secret", "")),
+                ["configured"] = d.Configured,
+                ["authorized"] = d.Authorized,
+                ["connected"] = d.Connected,
+                ["user"] = d.UserName,
+                ["error"] = d.LastError,
+                ["redirect_uri"] = global::PulseDeck.Discord.DiscordRpc.RedirectUri,
+            };
+        }
+
+        private static readonly System.Text.RegularExpressions.Regex DiscordId = new System.Text.RegularExpressions.Regex(@"^\d{15,25}$");
+        private static readonly System.Text.RegularExpressions.Regex DiscordSecret = new System.Text.RegularExpressions.Regex(@"^[A-Za-z0-9_\-]{16,100}$");
+
+        private HttpResponse DiscordSave(HttpRequest req)
+        {
+            RequireEditor(req);
+            var body = req.BodyJson();
+            string id = body.Str("client_id")?.Trim(), secret = body.Str("client_secret")?.Trim();
+            if (id != null)
+            {
+                if (id.Length > 0 && !DiscordId.IsMatch(id)) throw new HttpError(400, "client ID invalide (chiffres uniquement)");
+                if (id != _app.Discord.ClientId) _app.Discord.Forget();
+                _app.Config.Set("discord.client_id", id);
+            }
+            if (!string.IsNullOrEmpty(secret))
+            {
+                if (!DiscordSecret.IsMatch(secret)) throw new HttpError(400, "secret client invalide");
+                _app.Config.Set("discord.client_secret", secret);
+            }
+            return HttpResponse.JsonBody(DiscordStatus());
+        }
+
+        private async Task<HttpResponse> DiscordConnect(HttpRequest req)
+        {
+            RequireEditor(req);
+            try
+            {
+                await _app.Discord.AuthorizeInteractiveAsync().ConfigureAwait(false);
+                Log.Info("Discord autorisé pour " + _app.Discord.UserName);
+                return HttpResponse.JsonBody(DiscordStatus());
+            }
+            catch (Exception ex) when (!(ex is HttpError))
+            {
+                var s = DiscordStatus();
+                s["error"] = ex.GetBaseException().Message;
+                return HttpResponse.JsonBody(s, 409);
+            }
+        }
+
+        /// <summary>Depuis le widget Discord du téléphone : couper le micro / le casque.</summary>
+        private async Task<HttpResponse> DiscordCommand(HttpRequest req)
+        {
+            RequireAuth(req);
+            string action = req.BodyJson().Str("action");
+            if (action != "toggle_mute" && action != "toggle_deafen") throw new HttpError(400, "action inconnue");
+            try
+            {
+                var res = await _app.Actions.RunAsync(new JObj { ["kind"] = "discord." + action }).ConfigureAwait(false);
+                return HttpResponse.JsonBody(res);
+            }
+            catch (Exception ex) when (!(ex is HttpError))
+            {
+                return HttpResponse.JsonBody(new JObj { ["ok"] = false, ["error"] = ex.GetBaseException().Message }, 409);
+            }
         }
 
         /// <summary>Appairage (PC uniquement) : adresses LAN, PIN ; le QR contient le token.</summary>

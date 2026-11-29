@@ -126,7 +126,10 @@
   }
 
   // ------------------------------------------------------------------ bouton
-  const STATEFUL = { "audio.mic_toggle": "mic", "audio.mic_mute": "mic", "audio.mic_unmute": "mic", "audio.master_mute": "master" };
+  const STATEFUL = {
+    "audio.mic_toggle": "mic", "audio.mic_mute": "mic", "audio.mic_unmute": "mic", "audio.master_mute": "master",
+    "discord.toggle_mute": "discord-mute", "discord.toggle_deafen": "discord-deaf",
+  };
 
   function button(w, ctx) {
     const o = w.options || {};
@@ -156,9 +159,15 @@
     });
 
     return {
-      el, topics: stateful ? ["audio"] : [],
+      el, topics: stateful ? [stateful.startsWith("discord") ? "discord" : "audio"] : [],
       onData(topic, d) {
-        if (stateful === "mic") {
+        if (stateful === "discord-mute" || stateful === "discord-deaf") {
+          const on = stateful === "discord-mute" ? !!d.self_mute : !!d.self_deaf;
+          el.classList.toggle("active-alert", on);
+          const icon = stateful === "discord-mute" ? (on ? "mic-off" : o.icon || "mic") : o.icon || "headphones";
+          iconBox.replaceChildren(Icons.el(icon, 30));
+          if (on && o.labelActive) setText(label, o.labelActive); else setText(label, o.label || "");
+        } else if (stateful === "mic") {
           const muted = !!d.mic_muted;
           el.classList.toggle("active-alert", muted);
           iconBox.replaceChildren(Icons.el(muted ? "mic-off" : o.icon || "mic", 30));
@@ -171,5 +180,64 @@
     };
   }
 
-  Object.assign(global.Widgets, { media, button });
+  // ----------------------------------------------------------------- Discord
+  function discord(w, ctx) {
+    const o = w.options || {};
+    const { el, body, titleEl } = shell(w, o.label || "Discord");
+    el.classList.add("w-discord");
+    const channel = h("div.dc-channel", { text: "" });
+    const list = h("ul.dc-members");
+    const info = h("div.sub", { text: "" });
+    const btn = (icon, label, action) => {
+      const b = h("button.media-btn.dc-btn", { type: "button", title: label, "aria-label": label }, Icons.el(icon, 20));
+      b.addEventListener("click", () => {
+        haptic();
+        api("/api/discord", { method: "POST", body: { action } }).catch((e) => ctx.toast(String(e.message || e).slice(0, 90)));
+      });
+      return b;
+    };
+    const micBtn = btn("mic", "Couper / rétablir mon micro Discord", "toggle_mute");
+    const deafBtn = btn("headphones", "Couper / rétablir mon casque Discord", "toggle_deafen");
+    body.appendChild(channel);
+    if (o.showMembers !== false) body.appendChild(h("div.scroll", null, list));
+    body.appendChild(info);
+    if (o.showControls !== false) body.appendChild(h("div.dc-controls", null, micBtn, deafBtn));
+    body.style.justifyContent = "flex-start";
+
+    return {
+      el, topics: ["discord"],
+      onData(topic, d) {
+        micBtn.classList.toggle("alert", !!d.self_mute);
+        micBtn.replaceChildren(Icons.el(d.self_mute ? "mic-off" : "mic", 20));
+        deafBtn.classList.toggle("alert", !!d.self_deaf);
+        el.classList.toggle("state-warn", !!(d.self_mute || d.self_deaf));
+        if (!d.configured || !d.authorized) {
+          setText(channel, "Discord non configuré");
+          setText(info, "Sur le PC : éditeur → Discord");
+          list.replaceChildren();
+          return;
+        }
+        if (!d.connected) {
+          setText(channel, "Discord non lancé");
+          setText(info, d.error || "");
+          list.replaceChildren();
+          return;
+        }
+        if (!d.channel) {
+          setText(channel, "Pas en vocal");
+          setText(info, d.user ? `Connecté : ${d.user}` : "");
+          list.replaceChildren();
+          return;
+        }
+        setText(channel, d.channel.name || "Salon vocal");
+        setText(info, `${d.members.length} participant${d.members.length > 1 ? "s" : ""}`);
+        list.replaceChildren(...d.members.map((m) => h("li" + (m.speaking ? ".speaking" : "") + (m.me ? ".me" : ""), null,
+          h("span.dc-dot"),
+          h("span.dc-name", { text: m.name }),
+          m.deafened ? Icons.el("headphones", 14) : m.muted ? Icons.el("mic-off", 14) : null)));
+      },
+    };
+  }
+
+  Object.assign(global.Widgets, { media, button, discord });
 })(window);

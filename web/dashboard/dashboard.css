@@ -246,6 +246,19 @@ body.chrome-hidden .grid { padding-top: 8px; }
 .w-button.active-alert .btn-icon { color: var(--crit); }
 .w-button { transition: transform .12s ease, background .2s ease, border-color .2s ease; }
 
+/* ----------------------------------------------------------------- Discord */
+.dc-channel { font-weight: 700; font-size: 14px; margin: 2px 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dc-members { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.dc-members li { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted); }
+.dc-members li svg { width: 14px; height: 14px; color: var(--crit); flex: none; }
+.dc-members li.me .dc-name { color: var(--text); font-weight: 600; }
+.dc-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--track); flex: none; transition: background .15s, box-shadow .15s; }
+.dc-members li.speaking .dc-dot { background: #3ba55d; box-shadow: 0 0 0 3px color-mix(in srgb, #3ba55d 35%, transparent); }
+.dc-members li.speaking .dc-name { color: var(--text); }
+.dc-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dc-controls { display: flex; gap: 8px; justify-content: center; margin-top: 6px; }
+.dc-btn { width: 40px; height: 40px; }
+
 /* ---------------------------------------------------------------- overlay */
 .toast {
   position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%);
