@@ -1,4 +1,4 @@
-# Génère les icônes PNG de la PWA (outil de développement, résultat commité dans web/icons/app).
+﻿# Génère les icônes PNG de la PWA (outil de développement, résultat commité dans web/icons/app).
 # Usage : powershell -ExecutionPolicy Bypass -File scripts/dev/make-icons.ps1
 Add-Type -AssemblyName System.Drawing
 $out = Join-Path $PSScriptRoot '..\..\web\icons\app'

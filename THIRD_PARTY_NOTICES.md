@@ -18,6 +18,8 @@ figurent dans le même fichier `LICENSE`.
 
 ## Composants à venir
 
-Ce fichier sera complété lors de l'intégration de QRCoder (MIT, jalon 6). PresentMon (MIT,
-jalon 7) n'est pas redistribué : l'installateur le télécharge à la demande depuis ses releases
-officielles.
+PresentMon (MIT, jalon 7) ne sera pas redistribué : l'installateur le téléchargera à la demande
+depuis ses releases officielles.
+
+Le QR Code d'appairage est produit par un encodeur écrit pour PulseDeck (licence MIT du projet),
+sans bibliothèque tierce.

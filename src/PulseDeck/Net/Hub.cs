@@ -31,6 +31,9 @@ namespace PulseDeck.Net
 
         public int ClientCount { get { lock (_gate) return _clients.Count; } }
 
+        /// <summary>Nombre d'écrans connectés (infobulle de la barre des tâches).</summary>
+        public event Action<int> ClientsChanged;
+
         // ------------------------------------------------------------------ topics
         public HashSet<string> KnownTopics()
         {
@@ -95,6 +98,7 @@ namespace PulseDeck.Net
             int count;
             lock (_gate) { _clients.Add(client); count = _clients.Count; }
             Log.Info($"Client connecté : {ip} ({count} au total)");
+            ClientsChanged?.Invoke(count);
             try
             {
                 await Send(client, new JObj
@@ -110,6 +114,7 @@ namespace PulseDeck.Net
                 lock (_gate) { _clients.Remove(client); count = _clients.Count; }
                 SyncScheduler();
                 Log.Info($"Client déconnecté : {ip} ({count} restant(s))");
+                ClientsChanged?.Invoke(count);
             }
         }
 

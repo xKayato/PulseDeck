@@ -15,7 +15,9 @@ PulseDeck expose un serveur HTTP/WebSocket **sur le réseau local uniquement**.
 | Internet | Seules les IP privées sont acceptées (`127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `::1`). Le socket est fermé avant toute lecture. Règle de pare-feu limitée au profil *Privé*. |
 | Appareil du même Wi-Fi sans identifiants | Token aléatoire de 256 bits obligatoire pour le WebSocket et l'API. PIN à 6 chiffres limité à 5 essais / 5 min par IP et 20 au total. |
 | Site web malveillant (CSRF, DNS rebinding) | En-tête `Host` restreint aux IP et noms locaux, `Origin` vérifié sur le WebSocket, cookie `HttpOnly` et `SameSite=Strict`, CSP `default-src 'self'`, `X-Frame-Options: DENY`. |
-| Accès à l'éditeur depuis le réseau | `/editor` et l'API d'édition sont réservés à `127.0.0.1`. |
+| Accès à l'éditeur depuis le réseau | `/editor`, l'API d'édition et le QR Code d'appairage sont réservés à `127.0.0.1`. |
+| Requêtes forgées depuis un navigateur (CSRF) | En-tête `X-PulseDeck` obligatoire sur toute requête qui modifie quelque chose. |
+| Boutons détournés | Le téléphone désigne un bouton ; l'action est relue dans le profil enregistré sur le PC, validée contre une liste fermée. |
 | Exécution de code à distance | **Aucune** commande shell n'est exposée. Les actions (jalon 4) passent par une liste blanche fermée. |
 
 ## Principes
@@ -33,8 +35,10 @@ PulseDeck expose un serveur HTTP/WebSocket **sur le réseau local uniquement**.
 
 - Le trafic local est en HTTP clair (pas de TLS). Sur un Wi-Fi partagé ou public, un attaquant qui
   écoute le réseau peut intercepter le token. **N'utilisez PulseDeck que sur un réseau de
-  confiance.** Le token et le PIN peuvent être régénérés depuis le menu de la barre des tâches
-  (jalon 6).
+  confiance.** Le token et le PIN peuvent être régénérés depuis la barre des tâches (Sécurité →
+  Nouveau PIN et token), ce qui déconnecte immédiatement tous les écrans.
+- Le QR Code d'appairage contient le token : ne le partagez pas et ne le publiez pas en capture
+  d'écran.
 - Un logiciel déjà exécuté sur le PC avec les droits de l'utilisateur peut lire le token. C'est
   hors du modèle de menace : il a de toute façon accès à toute la session.
 

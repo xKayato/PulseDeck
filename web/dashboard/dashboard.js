@@ -146,7 +146,14 @@
       btn("hide", "Masquer la barre (toucher deux fois l'écran pour la revoir)", () => document.body.classList.add("chrome-hidden")),
       btn("info", "À propos et crédits", () => { $("about").hidden = false; }));
 
+    let failures = 0;
     client.onState((st) => {
+      // Token révoqué (nouveau PIN sur le PC) : retour à l'écran d'appairage
+      if (st === "closed" && ++failures >= 3) {
+        failures = 0;
+        checkSession().then((s) => { if (!s.authenticated) { try { localStorage.removeItem("pulsedeck.token"); } catch (_) {} location.reload(); } }).catch(() => {});
+      }
+      if (st === "open") failures = 0;
       dot.className = "status-dot " + st;
       state.textContent = STATE_LABELS[st] || st;
       $("offline").hidden = st === "open" || st === "idle";

@@ -43,7 +43,7 @@ ajoutée dans `web/fonts/` et listée ci-dessous.
 | NVIDIA Management Library (`nvml.dll`) | Capteurs GPU NVIDIA | Fournie avec le pilote NVIDIA | Non (chargée à l'exécution si présente) |
 | Lucide Icons 1.84.0 (228 icônes) | Boutons, interface | ISC (+ MIT Feather pour une partie) | Oui, avec sa licence |
 | Windows Runtime (SMTC, `Microsoft.Windows.SDK.Contracts`) | Contrôle média | Métadonnées de compilation Microsoft | Non (API de Windows) |
-| QRCoder | QR Code d'appairage (jalon 6) | MIT | Oui, avec sa licence |
+| Encodeur QR Code | Appairage | MIT (code propre à PulseDeck, écrit d'après la norme ISO/IEC 18004 et l'algorithme de référence publié par Project Nayuki) | Inclus dans l'exe |
 | Intel PresentMon | FPS optionnels (jalon 7) | MIT | Non (téléchargé par l'installateur, à la demande) |
 | xUnit | Tests (développement uniquement) | Apache 2.0 | Non |
 

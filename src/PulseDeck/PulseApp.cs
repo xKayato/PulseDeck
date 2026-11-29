@@ -104,6 +104,14 @@ namespace PulseDeck
         public string LocalUrl(string page = "/dashboard") =>
             $"http://127.0.0.1:{Port}/auth?token={Uri.EscapeDataString(Config.Token)}&next={Uri.EscapeDataString(page)}";
 
+        /// <summary>Nouveau token + PIN ; tous les écrans sont déconnectés et doivent se réappairer.</summary>
+        public void RegenerateSecrets()
+        {
+            Config.RegenerateSecrets();
+            Hub.CloseAll();
+            Log.Warn("PIN et token régénérés : tous les écrans ont été déconnectés");
+        }
+
         public void Stop()
         {
             Log.Info("Arrêt en cours…");

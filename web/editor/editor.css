@@ -90,6 +90,11 @@ kbd { font-family: var(--font-num); font-size: 11px; padding: 1px 5px; border: 1
 .ed-empty { color: var(--muted); line-height: 1.6; margin-top: 16px; }
 .ed-error { color: var(--crit); font-size: 12px; min-height: 1.2em; }
 
+/* ------------------------------------------------------------ appairage */
+.ed-pairing { width: min(420px, 92vw); text-align: center; align-items: center; gap: 6px; }
+.ed-pairing img { width: 260px; height: 260px; border-radius: 12px; background: #fff; margin: 6px auto; image-rendering: pixelated; }
+.ed-pin { font-size: 22px; letter-spacing: .12em; color: var(--accent); }
+
 /* ------------------------------------------------------- sélecteur icônes */
 .ed-modal { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--bg) 75%, transparent); }
 .ed-modal-card { width: min(760px, 92vw); max-height: 82vh; display: flex; flex-direction: column; }

@@ -1,4 +1,4 @@
-# Construit web/icons/lucide/icons.json à partir du paquet npm « lucide-static » (licence ISC).
+﻿# Construit web/icons/lucide/icons.json à partir du paquet npm « lucide-static » (licence ISC).
 # Outil de développement : le résultat est commité, PulseDeck ne télécharge rien à l'exécution.
 #
 # Usage :

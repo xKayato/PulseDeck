@@ -3,37 +3,53 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
+using System.Threading;
 using System.Windows.Forms;
 using PulseDeck.Core;
 
 namespace PulseDeck.Tray
 {
-    /// <summary>Icône discrète de la barre des tâches (NotifyIcon natif).
-    /// Le menu complet (éditeur, QR Code) arrive au jalon 6.</summary>
+    /// <summary>Icône discrète de la barre des tâches (NotifyIcon natif) et son menu.</summary>
     public sealed class TrayContext : ApplicationContext
     {
+        public const string RepoUrl = "https://github.com/xKayato/PulseDeck";
+
         private readonly PulseApp _app;
         private readonly NotifyIcon _icon;
         private readonly ToolStripMenuItem _pauseItem;
+        private readonly ToolStripMenuItem _startupItem;
         private readonly Icon _iconNormal;
         private readonly Icon _iconPaused;
+        private readonly SynchronizationContext _ui;
+        private PairingForm _pairing;
 
         public TrayContext(PulseApp app)
         {
             _app = app;
+            _ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
             _iconNormal = DrawIcon(Color.FromArgb(79, 140, 255));
             _iconPaused = DrawIcon(Color.FromArgb(138, 144, 160));
 
             var menu = new ContextMenuStrip();
-            var editorItem = new ToolStripMenuItem("Personnaliser le dashboard…", null, (s, e) => OpenUrl(_app.LocalUrl("/editor")));
-            editorItem.Font = new Font(editorItem.Font, FontStyle.Bold);
-            menu.Items.Add(editorItem);
-            menu.Items.Add("Ouvrir le dashboard (ce PC)", null, (s, e) => OpenUrl(_app.LocalUrl("/dashboard")));
+            var editor = new ToolStripMenuItem("Personnaliser le dashboard…", null, (s, e) => OpenUrl(_app.LocalUrl("/editor")));
+            editor.Font = new Font(editor.Font, FontStyle.Bold);
+            menu.Items.Add(editor);
+            menu.Items.Add("Connecter un téléphone (QR Code)…", null, (s, e) => ShowPairing());
+            menu.Items.Add("Ouvrir le dashboard sur ce PC", null, (s, e) => OpenUrl(_app.LocalUrl("/dashboard")));
+            menu.Items.Add(new ToolStripSeparator());
             _pauseItem = new ToolStripMenuItem("Mettre en pause", null, (s, e) => TogglePause());
             menu.Items.Add(_pauseItem);
-            menu.Items.Add("Ouvrir le dossier de configuration", null, (s, e) => OpenUrl(Paths.DataDir));
+            _startupItem = new ToolStripMenuItem("Démarrer avec Windows", null, (s, e) => ToggleStartup()) { Checked = Startup.IsEnabled };
+            menu.Items.Add(_startupItem);
+            var security = new ToolStripMenuItem("Sécurité et fichiers");
+            security.DropDownItems.Add("Nouveau PIN et token…", null, (s, e) => ConfirmRegenerate(null, _app));
+            security.DropDownItems.Add("Ouvrir le dossier de configuration", null, (s, e) => OpenUrl(Paths.DataDir));
+            security.DropDownItems.Add("Ouvrir le journal", null, (s, e) => OpenUrl(Paths.LogFile));
+            menu.Items.Add(security);
+            menu.Items.Add("À propos de PulseDeck", null, (s, e) => ShowAbout());
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("Quitter", null, (s, e) => ExitThread());
+            menu.Opening += (s, e) => _startupItem.Checked = Startup.IsEnabled;
 
             _icon = new NotifyIcon
             {
@@ -43,6 +59,32 @@ namespace PulseDeck.Tray
                 Visible = true,
             };
             _icon.DoubleClick += (s, e) => OpenUrl(_app.LocalUrl("/editor"));
+            _icon.BalloonTipClicked += (s, e) => ShowPairing();
+            _app.Hub.ClientsChanged += n => _ui.Post(_ => UpdateTooltip(n), null);
+
+            if (!_app.Config.GetBool("ui.first_run_done", false))
+            {
+                _icon.ShowBalloonTip(8000, "PulseDeck est prêt",
+                    "Cliquez ici pour afficher le QR Code et connecter votre téléphone.", ToolTipIcon.Info);
+                _app.Config.Set("ui.first_run_done", true);
+            }
+        }
+
+        private void UpdateTooltip(int clients)
+        {
+            string state = _app.Scheduler.Paused ? "en pause" : clients == 0 ? "en veille" : $"{clients} écran(s) connecté(s)";
+            _icon.Text = "PulseDeck — " + state;
+        }
+
+        private void ShowPairing()
+        {
+            if (_pairing == null || _pairing.IsDisposed)
+            {
+                _pairing = new PairingForm(_app);
+                _pairing.FormClosed += (s, e) => { _pairing.Dispose(); _pairing = null; };
+                _pairing.Show();
+            }
+            _pairing.Activate();
         }
 
         private void TogglePause()
@@ -51,7 +93,46 @@ namespace PulseDeck.Tray
             _app.Scheduler.SetPaused(paused);
             _pauseItem.Text = paused ? "Reprendre" : "Mettre en pause";
             _icon.Icon = paused ? _iconPaused : _iconNormal;
-            _icon.Text = paused ? "PulseDeck (en pause)" : "PulseDeck";
+            UpdateTooltip(_app.Hub.ClientCount);
+        }
+
+        private void ToggleStartup()
+        {
+            try
+            {
+                if (Startup.IsEnabled) Startup.Disable(); else Startup.Enable();
+            }
+            catch (Exception ex) { MessageBox.Show(ex.Message, "PulseDeck", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+            _startupItem.Checked = Startup.IsEnabled;
+        }
+
+        /// <summary>Régénère token + PIN : tous les téléphones devront être appairés de nouveau.</summary>
+        public static bool ConfirmRegenerate(IWin32Window owner, PulseApp app)
+        {
+            var answer = MessageBox.Show(owner,
+                "Un nouveau PIN et un nouveau token vont être générés.\n\n" +
+                "Tous les téléphones et tablettes connectés seront déconnectés et devront être appairés à nouveau " +
+                "(QR Code ou PIN).\n\nÀ faire si vous pensez que le QR Code ou le PIN a été vu par quelqu'un d'autre.",
+                "PulseDeck — Nouveau PIN et token", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+            if (answer != DialogResult.OK) return false;
+            app.RegenerateSecrets();
+            MessageBox.Show(owner, "Nouveau PIN : " + app.Config.Pin, "PulseDeck", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return true;
+        }
+
+        private static void ShowAbout()
+        {
+            var r = MessageBox.Show(
+                $"PulseDeck {PulseApp.Version}\nMonitoring PC et Stream Deck sur téléphone.\n\n" +
+                "Logiciel libre sous licence MIT. 100 % user-mode : aucun pilote, aucune injection.\n" +
+                "Aucune donnée collectée, rien ne quitte votre réseau local.\n\n" +
+                "Transparence IA : développé avec l'assistance de l'IA (Claude d'Anthropic ; audits de sécurité " +
+                "avec Claude et Gemini), sous la direction et la validation de son auteur. " +
+                "Le logiciel ne contient aucune fonctionnalité d'IA.\n\n" +
+                "Icônes : Lucide (ISC). Crédits complets : CREDITS.md.\n\n" +
+                "Ouvrir la page du projet sur GitHub ?",
+                "À propos de PulseDeck", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
+            if (r == DialogResult.Yes) OpenUrl(RepoUrl);
         }
 
         private static void OpenUrl(string target)
@@ -63,6 +144,7 @@ namespace PulseDeck.Tray
 
         protected override void ExitThreadCore()
         {
+            _pairing?.Close();
             _icon.Visible = false;
             _icon.Dispose();
             base.ExitThreadCore();

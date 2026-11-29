@@ -266,6 +266,26 @@
   $("icon-close").addEventListener("click", () => { $("icon-picker").hidden = true; });
   $("icon-picker").addEventListener("click", (e) => { if (e.target.id === "icon-picker") e.currentTarget.hidden = true; });
 
+  // ----------------------------------------------------------- appairage
+  async function openPairing() {
+    let p;
+    try { p = await api("/api/editor/pairing"); } catch (e) { toast(e.message); return; }
+    const sel = $("pair-ip");
+    const show = (i) => {
+      const l = p.links[i];
+      if (!l) { $("pair-url").textContent = "aucun réseau local détecté"; $("pair-qr").removeAttribute("src"); return; }
+      $("pair-qr").src = l.qr + "&t=" + Date.now();
+      $("pair-url").textContent = l.url;
+    };
+    sel.replaceChildren(...p.links.map((l, i) => h("option", { value: i, text: l.ip + (i === 0 ? " (interface principale)" : "") })));
+    sel.hidden = p.links.length < 2;
+    sel.onchange = () => show(Number(sel.value));
+    $("pair-pin").textContent = p.pin;
+    show(0);
+    $("pairing").hidden = false;
+  }
+  $("pair-close").addEventListener("click", () => { $("pairing").hidden = true; $("pair-qr").removeAttribute("src"); });
+
   // ------------------------------------------------------------- profils
   function fillProfileForm() {
     const t = state.tpl, g = grid();
@@ -464,6 +484,7 @@
       setDirty(true);
     });
     $("btn-save").addEventListener("click", save);
+    $("btn-phone").addEventListener("click", openPairing);
     $("btn-new").addEventListener("click", () => newTemplate(null));
     $("btn-dup").addEventListener("click", () => newTemplate(state.tpl));
     $("btn-export").addEventListener("click", exportTemplate);

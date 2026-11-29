@@ -61,6 +61,8 @@ namespace PulseDeck.Net
             PrefixPost("/api/modules/", ToggleModule);
             // Éditeur HUD : 127.0.0.1 uniquement
             Get("/api/editor/meta", EditorMeta);
+            Get("/api/editor/pairing", EditorPairing);
+            Get("/api/editor/qr.svg", EditorQr);
             Post("/api/editor/active", EditorSetActive);
             _prefix.Add(new KeyValuePair<string, Func<HttpRequest, Task<HttpResponse>>>("PUT /api/editor/templates/", r => Task.FromResult(EditorSave(r))));
             _prefix.Add(new KeyValuePair<string, Func<HttpRequest, Task<HttpResponse>>>("DELETE /api/editor/templates/", r => Task.FromResult(EditorDelete(r))));
@@ -319,6 +321,36 @@ namespace PulseDeck.Net
                 ["gpus"] = _app.Sensors.Gpus.Select(g => (object)new JObj { ["id"] = g.Id, ["name"] = g.Name, ["integrated"] = g.Integrated }).ToList(),
                 ["templates"] = _templates.List().Cast<object>().ToList(),
             });
+        }
+
+        /// <summary>Appairage (PC uniquement) : adresses LAN, PIN ; le QR contient le token.</summary>
+        private HttpResponse EditorPairing(HttpRequest req)
+        {
+            RequireEditor(req);
+            var resp = HttpResponse.JsonBody(new JObj
+            {
+                ["pin"] = _app.Config.Pin,
+                ["port"] = (long)_app.Port,
+                ["links"] = Pairing.PairingLinks.Build(_app).Select(l => (object)new JObj
+                {
+                    ["ip"] = l.Ip,
+                    ["url"] = l.PublicUrl,
+                    ["qr"] = "/api/editor/qr.svg?ip=" + Uri.EscapeDataString(l.Ip),
+                }).ToList(),
+            });
+            resp.Headers["Cache-Control"] = "no-store";
+            return resp;
+        }
+
+        private HttpResponse EditorQr(HttpRequest req)
+        {
+            RequireEditor(req);
+            var links = Pairing.PairingLinks.Build(_app);
+            var link = links.FirstOrDefault(l => l.Ip == req.QueryValue("ip")) ?? links.FirstOrDefault()
+                       ?? throw new HttpError(404, "aucun réseau local détecté");
+            var resp = HttpResponse.Bytes(System.Text.Encoding.UTF8.GetBytes(Pairing.QrCode.EncodeText(link.Url).ToSvg()), "image/svg+xml");
+            resp.Headers["Cache-Control"] = "no-store";
+            return resp;
         }
 
         private HttpResponse EditorSave(HttpRequest req)

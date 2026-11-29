@@ -1,75 +1,97 @@
 # PulseDeck
 
 **Monitoring PC + Stream Deck + contrôle média**, affichés sur n'importe quel téléphone ou
-tablette via un simple navigateur (PWA plein écran). **Aucune appli mobile à installer.**
+tablette (Android, iOS, /e/OS…) via un simple navigateur, en plein écran. **Aucune appli mobile à
+installer.**
 
-> 🚧 Projet en cours de développement. Ce README sera complété à chaque jalon.
-
-## Principes
-
-- **Un seul `PulseDeck.exe`, rien à installer** : il utilise le .NET Framework 4.8, déjà présent
-  sur Windows 10 (1903+) et Windows 11. Pas de Python, pas d'Electron, pas de runtime.
-- **100 % user-mode** : aucun pilote kernel (pas de WinRing0, InpOut…), aucune injection DLL,
-  aucun hook DirectX/Vulkan. Conçu pour cohabiter avec Riot Vanguard, EasyAntiCheat et BattlEye.
-- **Ultra-léger** : serveur HTTP/WebSocket natif. **Mode veille** : sans client connecté, aucun
-  collecteur ne tourne (0 % CPU).
-- **Universel** : CPU Intel/AMD, GPU NVIDIA/AMD/Intel, mono ou multi-GPU, tout est auto-détecté.
-  Aucune IP ni aucun identifiant matériel n'est codé en dur.
-- **Sécurisé sur le LAN** : uniquement les IP privées, token et PIN générés localement, QR Code
-  d'appairage. Aucune commande shell n'est exposée.
-
-## Feuille de route
-
-| Jalon | Contenu | État |
-|---|---|---|
-| 1 | Architecture, serveur HTTP + WebSocket natif, sécurité LAN, mode veille, systray | ✅ |
-| 2 | Capteurs CPU/GPU/RAM (Afterburner, HWiNFO, NVML, PDH), historique, top processus, auto-monitoring | ✅ |
-| 3 | Dashboard mobile, 5 thèmes, courbes, alertes par seuils, Wake Lock, PWA | ✅ |
-| 4 | Contrôle média SMTC, boutons Stream Deck/macros, pack de 150+ icônes Lucide | ✅ |
-| 5 | Éditeur HUD drag & drop sur PC, templates JSON | ✅ |
-| 6 | PIN/QR Code, menu systray complet, installateur, pare-feu, documentation | ⏳ |
-| 7 | FPS et 1 % low via PresentMon (optionnel) | ⏳ |
-
-## Compiler (développeurs)
-
-Prérequis : Windows 10/11 et le [SDK .NET](https://dotnet.microsoft.com/download) (8 ou plus).
-Le SDK sert uniquement à compiler : l'exe produit cible .NET Framework 4.8 et tourne sans lui.
-
-```powershell
-dotnet build src/PulseDeck/PulseDeck.csproj -c Release
-.\src\PulseDeck\bin\Release\PulseDeck.exe --console --debug
+```
+ ┌──────────── PC Windows ────────────┐                ┌──── Téléphone / tablette ────┐
+ │ PulseDeck.exe (barre des tâches)   │   Wi-Fi local  │ Navigateur (PWA plein écran) │
+ │  • capteurs CPU/GPU/RAM/FPS        │ ◄────────────► │  • jauges, courbes, alertes  │
+ │  • média Windows (SMTC)            │  HTTP + WS     │  • lecture en cours          │
+ │  • audio, raccourcis clavier       │  token / PIN   │  • boutons Stream Deck       │
+ │  • éditeur HUD (127.0.0.1)         │                │                              │
+ └────────────────────────────────────┘                └──────────────────────────────┘
 ```
 
-Tests :
+## Points forts
 
-```powershell
-dotnet test PulseDeck.slnx -c Release
-```
+- **Un seul `PulseDeck.exe`, rien à installer** : il s'appuie sur le .NET Framework 4.8, déjà
+  présent dans Windows 10 (1903+) et Windows 11. Pas de Python, pas d'Electron, aucun runtime.
+- **Compatible anti-cheat** (Riot Vanguard, EasyAntiCheat, BattlEye) : 100 % user-mode, **aucun
+  pilote kernel**, **aucune injection** dans les jeux, aucun hook DirectX/Vulkan. Voir
+  [docs/anticheat.md](docs/anticheat.md).
+- **Ultra-léger** : environ 6 Mo de working set en veille. Sans écran connecté, aucun collecteur ne
+  tourne (0 % CPU), et une source de capteurs n'est chargée que si elle apporte une valeur manquante.
+- **Universel** : CPU Intel/AMD, GPU NVIDIA/AMD/Intel, iGPU + dGPU, multi-GPU. Tout est auto-détecté
+  et le GPU dédié est choisi par défaut. Aucune IP ni aucun matériel codé en dur.
+- **Sécurisé** : IP privées uniquement, token de 256 bits et PIN, QR Code d'appairage, anti-CSRF,
+  éditeur réservé au PC, actions en liste fermée (**aucune commande shell exposée**). Voir
+  [SECURITY.md](SECURITY.md).
 
-Au premier lancement, un token et un PIN à 6 chiffres sont générés dans
-`%APPDATA%\PulseDeck\config.local.json`. Ce fichier n'est **jamais** commité. Ouvrez ensuite
-`http://<ip-du-pc>:8787/dashboard` sur le téléphone et saisissez le PIN.
+## Fonctionnalités
 
-Au premier lancement, Windows demande s'il faut autoriser PulseDeck sur le réseau : cochez
-**uniquement « Réseaux privés »**.
+| | |
+|---|---|
+| **Capteurs** | CPU (charge, température, fréquence, conso), GPU (charge, température, fréquence, VRAM, conso, ventilateur), RAM (Go, %, MT/s), FPS et 1 % low (via Afterburner/RTSS si actif), heure PC |
+| **Sources** | API Windows, MSI Afterburner (mémoire partagée), HWiNFO (mémoire partagée), NVIDIA NVML, compteurs GPU Windows, ACPI, avec repli automatique |
+| **Courbes** | Historique 2 / 5 / 15 min à 1 Hz |
+| **Top applis** | Façon htop : X premiers par CPU, RAM ou disque, regroupés par exécutable |
+| **Auto-monitoring** | Consommation de PulseDeck et coût (ms) de chaque module, avec un interrupteur ON/OFF par module |
+| **Média** | Titre, artiste, application, pochette, progression ; lecture/pause, piste, ±10 s, volume (tous navigateurs et lecteurs : Chrome, Firefox, Zen, Edge, Spotify, VLC…) |
+| **Stream Deck** | Boutons avec 228 icônes : micro, sourdine, volume par application (ex. Discord), média, raccourcis clavier en liste blanche, thème, profil |
+| **Interface** | 5 thèmes (Sombre, Clair, OLED, Néon, Cyberpunk), alertes par seuils (orange/rouge + pulsation), paysage et portrait, plein écran, anti-veille |
+| **Éditeur HUD** | Grille drag & drop sur le PC, propriétés, profils JSON (import/export), aperçu en direct |
 
-## Personnaliser (éditeur HUD sur le PC)
+## Installation
 
-Clic droit sur l'icône PulseDeck de la barre des tâches → **Personnaliser le dashboard…** (ou
-double-clic sur l'icône). L'éditeur s'ouvre dans votre navigateur, **uniquement sur ce PC**
-(`127.0.0.1`) :
+1. Téléchargez **`PulseDeck.zip`** depuis les
+   [Releases](https://github.com/xKayato/PulseDeck/releases) et extrayez-le.
+2. Double-cliquez sur **`install.bat`**. L'installateur :
+   - copie PulseDeck dans `%LOCALAPPDATA%\Programs\PulseDeck` (aucun droit administrateur) ;
+   - ajoute un raccourci au menu Démarrer ;
+   - propose le **démarrage automatique** avec Windows ;
+   - propose la **règle de pare-feu « réseaux privés uniquement »** (cette étape seule demande les
+     droits administrateur).
+3. Une icône apparaît dans la barre des tâches. Cliquez sur la bulle, ou faites un clic droit →
+   **Connecter un téléphone (QR Code)**, puis scannez le code avec le téléphone (même Wi-Fi).
 
-- **grille** drag & drop : déplacer un widget, tirer le coin pour le redimensionner, flèches du
-  clavier pour un placement fin (Maj + flèches pour la taille) ;
-- **aperçu en direct** avec les vraies valeurs du PC et le thème choisi ;
-- **propriétés** de chaque widget : métrique, seuils d'alerte, GPU, nombre et tri du top
-  processus, durée des courbes, boutons (icône parmi 228, couleur, action, raccourci) ;
-- **profils** : nouveau, dupliquer, importer et exporter en JSON, définir le profil par défaut ;
-- `Ctrl+S` enregistre ; les téléphones qui affichent ce profil se rechargent tout seuls.
+C'est tout. Sur le téléphone, *Ajouter à l'écran d'accueil* donne une icône qui s'ouvre en plein
+écran.
 
-Fermé, l'éditeur ne consomme rien.
+> Windows SmartScreen peut avertir au premier lancement : l'exécutable n'est pas signé (projet
+> open-source, gratuit). Le code source et le workflow de compilation sont publics dans ce dépôt.
 
-## Sur le téléphone
+**Désinstaller** : `%LOCALAPPDATA%\Programs\PulseDeck\uninstall.ps1` (clic droit → Exécuter avec
+PowerShell). Ajoutez `-RemoveData` pour effacer aussi la configuration, le PIN et les profils.
+
+### Pare-feu Windows (réseaux privés uniquement)
+
+PulseDeck ne doit être joignable que depuis **votre réseau domestique**. Le script
+`scripts\firewall-private.ps1`, proposé par l'installateur :
+
+- autorise PulseDeck.exe en TCP sur son port, **profil Privé**, **sous-réseau local** uniquement ;
+- **bloque** explicitement PulseDeck sur le **profil Public** (Wi-Fi d'hôtel, de gare…) ;
+- supprime les règles créées automatiquement par la fenêtre « Autoriser l'accès » de Windows.
+
+Si votre Wi-Fi domestique est en profil *Public* : Paramètres → Réseau et Internet → votre
+connexion → **Type de profil réseau : Privé**. Détails dans [docs/firewall.md](docs/firewall.md).
+
+## Utilisation
+
+### Barre des tâches
+
+| Menu | Rôle |
+|---|---|
+| **Personnaliser le dashboard…** (ou double-clic) | Éditeur HUD dans le navigateur du PC |
+| **Connecter un téléphone (QR Code)…** | QR Code, adresse et PIN |
+| Ouvrir le dashboard sur ce PC | Aperçu local |
+| Mettre en pause / Reprendre | Suspend toute collecte |
+| Démarrer avec Windows | Raccourci dans le dossier Démarrage |
+| Sécurité → Nouveau PIN et token… | Révoque tous les écrans appairés |
+| À propos | Version, licence, transparence IA |
+
+### Sur le téléphone
 
 - **Plein écran** : bouton en haut à droite, ou *Ajouter à l'écran d'accueil* (iOS : Partager →
   Sur l'écran d'accueil). Le bouton ⌃ masque la barre ; un double-toucher la fait réapparaître.
@@ -79,22 +101,73 @@ Fermé, l'éditeur ne consomme rien.
   localement et lue en boucle. Si l'écran s'éteint quand même, allongez le délai de mise en veille
   du téléphone.
 - **Thème** : propre à chaque écran (mémorisé sur l'appareil).
-- **Profils** : liste déroulante en haut. Le format est décrit dans
-  [docs/templates.md](docs/templates.md).
+- **Profils** : liste déroulante en haut.
 
-## Arborescence
+### Éditeur HUD (sur le PC)
+
+Accessible **uniquement depuis le PC** (`127.0.0.1`) :
+
+- **grille** drag & drop : déplacer un widget, tirer le coin pour le redimensionner, flèches du
+  clavier pour un placement fin (Maj + flèches pour la taille) ;
+- **aperçu en direct** avec les vraies valeurs et le thème choisi ;
+- **propriétés** : métrique, seuils d'alerte, GPU, top X, courbes, boutons (icône, couleur, action,
+  raccourci) ;
+- **profils** : nouveau, dupliquer, importer et exporter en JSON, profil par défaut ;
+- `Ctrl+S` enregistre ; les téléphones qui affichent ce profil se rechargent automatiquement.
+
+Fermé, l'éditeur ne consomme rien. Format des profils : [docs/templates.md](docs/templates.md).
+
+### Capteurs : quelles sources ?
+
+Sans logiciel tiers, PulseDeck fournit la charge et la fréquence CPU, la RAM, ainsi que la charge
+et la VRAM GPU (tous fabricants). Les **températures CPU** demandent l'accès à des registres
+matériels, qui n'existe pas en user-mode : PulseDeck lit alors les valeurs que publie un outil déjà
+installé, **sans rien y injecter** :
+
+| Outil | Fournit | Réglage |
+|---|---|---|
+| **MSI Afterburner** | Températures CPU/GPU, GPU complet, FPS (avec RTSS) | Rien : lu automatiquement |
+| **HWiNFO** | Température et consommation CPU | *Settings → Shared Memory Support* |
+| Pilote NVIDIA | GPU NVIDIA complet (NVML) | Rien |
+
+Le widget *Auto-monitoring* (profil **Diagnostic**) montre quelle source est utilisée et ce qu'elle
+coûte.
+
+## Compiler (développeurs)
+
+Prérequis : Windows 10/11 et le [SDK .NET](https://dotnet.microsoft.com/download) (8 ou plus),
+nécessaire uniquement pour compiler.
+
+```powershell
+dotnet build src/PulseDeck/PulseDeck.csproj -c Release
+.\src\PulseDeck\bin\Release\PulseDeck.exe --console --debug
+dotnet test PulseDeck.slnx -c Release
+```
+
+Le workflow GitHub Actions compile, teste et publie `PulseDeck.zip` à chaque tag `v*`.
 
 ```
 src/PulseDeck/          Exe (.NET Framework 4.8, C#)
-  Core/                 Config, JSON, journal, chemins, scheduler (mode veille)
+  Core/                 Config, JSON, journal, scheduler (mode veille), historique, templates
   Net/                  Serveur HTTP/1.1 + WebSocket natifs, sécurité, routes, hub
-  Collectors/           Collecteurs de données (un module = un collecteur)
-  Tray/                 Icône de la barre des tâches
+  Sensors/              GPU (DXGI/DXCore), Afterburner, HWiNFO, NVML, PDH, SMBIOS
+  Collectors/           Capteurs, processus, média, audio, auto-monitoring
+  Media/  Actions/      SMTC, Core Audio, SendInput (liste blanche), actions des boutons
+  Pairing/  Tray/       QR Code, barre des tâches, démarrage automatique
 web/                    Frontend Vanilla HTML/CSS/JS (100 % local, aucun CDN)
-templates/              Profils de dashboard JSON
+templates/              Profils livrés (JSON)
+scripts/                Pare-feu ; scripts/dev : génération des icônes
 tests/PulseDeck.Tests/  Tests xUnit
-docs/                   Documentation technique
 ```
+
+## Documentation
+
+- [Compatibilité anti-cheat](docs/anticheat.md)
+- [Pare-feu et réseau](docs/firewall.md)
+- [Protocole WebSocket & API](docs/protocol.md)
+- [Templates de dashboard](docs/templates.md)
+- [Politique de sécurité](SECURITY.md)
+- [Crédits, polices, marques et composants tiers](CREDITS.md)
 
 ## Transparence IA
 
@@ -107,12 +180,18 @@ contient lui-même **aucune fonctionnalité d'IA**. Détails dans [CREDITS.md](C
 Aucune télémétrie, aucune donnée personnelle collectée, aucune connexion à Internet. Tout reste
 entre votre PC et votre écran, sur votre réseau local.
 
-## Documentation
+## Feuille de route
 
-- [Protocole WebSocket & API](docs/protocol.md)
-- [Templates de dashboard](docs/templates.md)
-- [Politique de sécurité](SECURITY.md)
-- [Crédits, polices, marques et composants tiers](CREDITS.md)
+| Jalon | Contenu | État |
+|---|---|---|
+| 1 | Architecture, serveur HTTP + WebSocket natif, sécurité LAN, mode veille | ✅ |
+| 2 | Capteurs, historique, top processus, auto-monitoring | ✅ |
+| 3 | Dashboard mobile, 5 thèmes, courbes, alertes, anti-veille, PWA | ✅ |
+| 4 | Média SMTC, boutons Stream Deck, 228 icônes | ✅ |
+| 5 | Éditeur HUD, templates JSON | ✅ |
+| 6 | QR Code, barre des tâches, installateur, pare-feu, documentation | ✅ |
+| 7 | FPS et 1 % low via PresentMon (optionnel) | ⏳ |
+| — | Audit de sécurité complet | ⏳ |
 
 ## Licence
 
