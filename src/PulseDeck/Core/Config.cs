@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Security.Cryptography;
@@ -42,6 +42,7 @@ namespace PulseDeck.Core
                 ["processes"] = true,
                 ["media"] = true,
                 ["audio"] = true,
+                ["mixer"] = true,
                 ["discord"] = true,
                 // Actif par défaut : ne fait rien tant que PresentMon n'est pas installé
                 // et qu'aucun écran n'affiche de FPS

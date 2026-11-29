@@ -223,6 +223,7 @@
       case "chart": return { metrics: ["cpu.load", "gpu.load"], window: 120 };
       case "htop": return { count: 8, sortBy: "cpu" };
       case "cores": return { numbers: true };
+      case "mixer": return { showOutput: true, activeOnly: false };
       case "button": return { label: "Micro", icon: "mic", action: { kind: "audio.mic_toggle" } };
       default: return {};
     }
@@ -500,7 +501,7 @@
   // --------------------------------------------------------------- données
   /** Collecteurs mesurés en permanence pendant que l'éditeur est ouvert : on connaît ainsi le coût
    *  d'un widget AVANT de l'ajouter (PresentMon exclu : il ne démarre qu'avec un widget FPS). */
-  const MEASURE_TOPICS = ["selfmon", "sensors", "htop", "media", "audio", "clock", "net", "disk", "sys", "cores"];
+  const MEASURE_TOPICS = ["selfmon", "sensors", "htop", "media", "audio", "clock", "net", "disk", "sys", "cores", "mixer"];
 
   /** Source PC d'une métrique (fps → PresentMon, net/disk → netdisk, sys → system, hw → HWiNFO). */
   function modulesForMetrics(keys) {
@@ -523,6 +524,7 @@
       case "chart": return modulesForMetrics(o.metrics || ["cpu.load", "gpu.load"]);
       case "card": return ["sensors"];
       case "cores": return ["sensors", "system"];
+      case "mixer": return ["mixer"];
       case "fps": return ["sensors", "presentmon"];
       case "htop": return ["processes"];
       case "media": return ["media", "audio"];
@@ -591,7 +593,7 @@
       $("status-dot").className = "status-dot " + s;
       $("status").textContent = s === "open" ? "Aperçu avec les données en direct" : "Aperçu (données en attente…)";
     });
-    for (const t of ["sensors", "history", "clock", "htop", "selfmon", "media", "audio", "discord"]) {
+    for (const t of ["sensors", "history", "clock", "htop", "selfmon", "media", "audio", "discord", "mixer"]) {
       client.on(t, (d, topic) => {
         lastData[topic] = d;
         state.instances.forEach(({ inst }) => { if ((inst.topics || []).includes(topic)) safe(() => inst.onData(topic, d)); });

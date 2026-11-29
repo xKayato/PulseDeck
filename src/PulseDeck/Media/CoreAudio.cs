@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
@@ -68,7 +68,7 @@ namespace PulseDeck.Media
         /// <summary>Après une action (changement de périphérique possible) : relecture immédiate.</summary>
         public static void InvalidateCache()
         {
-            lock (CacheGate) _cacheAt = long.MinValue;
+            lock (CacheGate) { _cacheAt = long.MinValue; _managersAt = long.MinValue; _sessionsAt = long.MinValue; }
         }
 
         // ----------------------------------------------------------- volume général
@@ -141,21 +141,25 @@ namespace PulseDeck.Media
         {
             string wanted = process.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? process.Substring(0, process.Length - 4) : process;
             var result = new List<ISimpleAudioVolume>();
-            var dev = Default(eRender, eConsole);
-            if (dev == null) return result;
-            var mgr = Activate<IAudioSessionManager2>(dev);
-            Marshal.ThrowExceptionForHR(mgr.GetSessionEnumerator(out var en));
+            foreach (var en in SessionEnumerators())
+            {
             en.GetCount(out int count);
             for (int i = 0; i < count; i++)
             {
                 if (en.GetSession(i, out var ctl) != 0 || ctl == null) continue;
                 var ctl2 = ctl as IAudioSessionControl2;
-                if (ctl2 == null || ctl2.GetProcessId(out uint pid) != 0 || pid == 0) continue;
+                if (ctl2 == null || ctl2.GetProcessId(out uint pid) != 0) continue;
+                if (pid == 0)
+                {
+                    if (wanted == "#system" && ctl is ISimpleAudioVolume sys) result.Add(sys); // sons système
+                    continue;
+                }
                 string name;
                 try { using (var p = Process.GetProcessById((int)pid)) name = p.ProcessName; }
                 catch (ArgumentException) { continue; }
                 catch (InvalidOperationException) { continue; }
                 if (string.Equals(name, wanted, StringComparison.OrdinalIgnoreCase) && ctl is ISimpleAudioVolume vol) result.Add(vol);
+            }
             }
             return result;
         }
@@ -181,6 +185,195 @@ namespace PulseDeck.Media
 
         private static float Clamp(float v) => Math.Max(0f, Math.Min(1f, v));
 
+        // ------------------------------------------------------------ mélangeur
+        public sealed class AppSession
+        {
+            public string Process;   // nom d'exécutable sans .exe (clé des commandes), "#system" = sons système
+            public string Name;      // nom lisible (description du fichier)
+            public float Volume;
+            public bool Muted;
+            public bool Active;      // en train de jouer
+            internal bool ActiveSeen;
+        }
+
+        public sealed class Output
+        {
+            public string Id, Name;
+            public bool Default;
+        }
+
+        private static readonly Dictionary<uint, (string proc, string name)> PidNames = new Dictionary<uint, (string, string)>();
+
+        private static (string proc, string name)? NameOf(uint pid)
+        {
+            lock (PidNames)
+            {
+                if (PidNames.TryGetValue(pid, out var n)) return n;
+                if (PidNames.Count > 256) PidNames.Clear();
+                try
+                {
+                    using (var p = System.Diagnostics.Process.GetProcessById((int)pid))
+                    {
+                        string proc = p.ProcessName, name = proc;
+                        try
+                        {
+                            var desc = p.MainModule?.FileVersionInfo?.FileDescription;
+                            if (!string.IsNullOrWhiteSpace(desc) && desc.Length <= 40) name = desc.Trim();
+                        }
+                        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception || ex is InvalidOperationException) { } // processus protégé : nom d'exécutable
+                        n = (proc, name);
+                    }
+                }
+                catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException) { return null; }
+                PidNames[pid] = n;
+                return n;
+            }
+        }
+
+        /// <summary>Sessions audio de toutes les sorties actives.</summary>
+        private static List<IAudioSessionManager2> _managers;
+        private static long _managersAt = long.MinValue;
+
+        /// <summary>Gestionnaires de sessions des sorties actives, gardés 10 s (l'activation COM est la partie coûteuse).</summary>
+        private static List<IAudioSessionManager2> Managers()
+        {
+            long now = Stopwatch.GetTimestamp() / (Stopwatch.Frequency / 1000);
+            lock (CacheGate)
+            {
+                if (_managers != null && now - _managersAt < 10000) return _managers;
+                _managersAt = now;
+                var list = new List<IAudioSessionManager2>();
+                var e = Enumerator();
+                if (e.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, out var coll) == 0 && coll != null)
+                {
+                    coll.GetCount(out int n);
+                    for (int d = 0; d < n; d++)
+                    {
+                        if (coll.Item(d, out var dev) != 0 || dev == null) continue;
+                        try { list.Add(Activate<IAudioSessionManager2>(dev)); }
+                        catch (COMException) { }
+                        catch (InvalidCastException) { }
+                    }
+                }
+                return _managers = list;
+            }
+        }
+
+        private static IEnumerable<IAudioSessionEnumerator> SessionEnumerators()
+        {
+            foreach (var mgr in Managers())
+            {
+                IAudioSessionEnumerator en = null;
+                try { if (mgr.GetSessionEnumerator(out en) != 0) en = null; }
+                catch (COMException) { lock (CacheGate) _managersAt = long.MinValue; } // sortie retirée
+                if (en != null) yield return en;
+            }
+        }
+
+        /// <summary>Applications ayant une session audio (toutes sorties), regroupées par exécutable.</summary>
+        private sealed class CachedSession
+        {
+            public string Proc, Name;
+            public IAudioSessionControl2 Ctl;
+            public ISimpleAudioVolume Vol;
+        }
+
+        private static List<CachedSession> _sessions;
+        private static long _sessionsAt = long.MinValue;
+
+        /// <summary>Liste des sessions relue toutes les 6 s (énumérer est coûteux) ; entre-temps, seuls
+        /// l'état, le volume et la sourdine des sessions connues sont lus (quelques microsecondes).</summary>
+        private static List<CachedSession> CachedSessions()
+        {
+            long now = Stopwatch.GetTimestamp() / (Stopwatch.Frequency / 1000);
+            if (_sessions != null && now - _sessionsAt < 6000) return _sessions;
+            _sessionsAt = now;
+            var list = new List<CachedSession>();
+            foreach (var en in SessionEnumerators())
+            {
+                en.GetCount(out int count);
+                for (int i = 0; i < count; i++)
+                {
+                    if (en.GetSession(i, out var ctl) != 0 || ctl == null) continue;
+                    if (!(ctl is IAudioSessionControl2 ctl2) || !(ctl is ISimpleAudioVolume vol)) continue;
+                    if (ctl2.GetState(out int state) != 0 || state == 2) continue; // 2 = expirée
+                    ctl2.GetProcessId(out uint pid);
+                    (string proc, string name)? id = pid == 0 ? ("#system", "Sons système") : NameOf(pid);
+                    if (id == null || id.Value.proc.Equals("audiodg", StringComparison.OrdinalIgnoreCase)) continue; // moteur audio de Windows
+                    list.Add(new CachedSession { Proc = id.Value.proc, Name = id.Value.name, Ctl = ctl2, Vol = vol });
+                }
+            }
+            return _sessions = list;
+        }
+
+        public static List<AppSession> Sessions()
+        {
+            var byProc = new Dictionary<string, AppSession>(StringComparer.OrdinalIgnoreCase);
+            foreach (var c in CachedSessions())
+            {
+                int state;
+                float level;
+                bool muted;
+                try
+                {
+                    if (c.Ctl.GetState(out state) != 0 || state == 2) continue;
+                    c.Vol.GetMasterVolume(out level);
+                    c.Vol.GetMute(out muted);
+                }
+                catch (COMException) { _sessionsAt = long.MinValue; continue; }
+                catch (InvalidComObjectException) { _sessionsAt = long.MinValue; continue; }
+                if (!byProc.TryGetValue(c.Proc, out var s))
+                    byProc[c.Proc] = s = new AppSession { Process = c.Proc, Name = c.Name, Volume = level, Muted = muted };
+                s.Active |= state == 1;
+                if (state == 1 && !s.ActiveSeen) { s.Volume = level; s.Muted = muted; s.ActiveSeen = true; } // la session qui joue fait foi
+            }
+            var list = new List<AppSession>(byProc.Values);
+            list.Sort((a, b) => a.Process == "#system" ? 1 : b.Process == "#system" ? -1 : string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase));
+            return list;
+        }
+
+        /// <summary>Sorties audio actives (casque, enceintes…) avec leur nom Windows.</summary>
+        public static List<Output> Outputs()
+        {
+            var list = new List<Output>();
+            var en = Enumerator();
+            string def = null;
+            if (en.GetDefaultAudioEndpoint(eRender, eConsole, out var d) == 0) d.GetId(out def);
+            if (en.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, out var coll) != 0 || coll == null) return list;
+            coll.GetCount(out int n);
+            for (int i = 0; i < n; i++)
+            {
+                if (coll.Item(i, out var dev) != 0 || dev == null) continue;
+                dev.GetId(out string id);
+                list.Add(new Output { Id = id, Name = FriendlyName(dev) ?? id, Default = id == def });
+            }
+            return list;
+        }
+
+        private static readonly Guid FriendlyNameKey = new Guid("a45c254e-df1c-4efd-8020-67d146a850e0");
+
+        private static string FriendlyName(IMMDevice dev)
+        {
+            if (dev.OpenPropertyStore(0, out var store) != 0 || store == null) return null;
+            var key = new PROPERTYKEY { fmtid = FriendlyNameKey, pid = 14 };
+            var pv = new PROPVARIANT();
+            try
+            {
+                if (store.GetValue(ref key, out pv) != 0 || pv.vt != 31) return null; // 31 = VT_LPWSTR
+                return Marshal.PtrToStringUni(pv.p);
+            }
+            finally { PropVariantClear(ref pv); }
+        }
+
+        /// <summary>Change la sortie par défaut (tous rôles), comme le menu son de Windows.</summary>
+        public static void SetDefaultOutput(string id)
+        {
+            if (!Outputs().Exists(o => o.Id == id)) throw new InvalidOperationException("sortie audio inconnue");
+            var policy = (IPolicyConfig)new PolicyConfigClient();
+            for (int role = 0; role < 3; role++) Marshal.ThrowExceptionForHR(policy.SetDefaultEndpoint(id, role));
+            InvalidateCache();
+        }
+
         // ------------------------------------------------------------------ interop
         [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
         private class MMDeviceEnumeratorComObject { }
@@ -188,7 +381,7 @@ namespace PulseDeck.Media
         [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         private interface IMMDeviceEnumerator
         {
-            [PreserveSig] int EnumAudioEndpoints(int dataFlow, int stateMask, out IntPtr devices);
+            [PreserveSig] int EnumAudioEndpoints(int dataFlow, int stateMask, out IMMDeviceCollection devices);
             [PreserveSig] int GetDefaultAudioEndpoint(int dataFlow, int role, out IMMDevice device);
         }
 
@@ -196,9 +389,54 @@ namespace PulseDeck.Media
         private interface IMMDevice
         {
             [PreserveSig] int Activate(ref Guid iid, int clsCtx, IntPtr activationParams, [MarshalAs(UnmanagedType.IUnknown)] out object iface);
-            [PreserveSig] int OpenPropertyStore(int access, out IntPtr properties);
+            [PreserveSig] int OpenPropertyStore(int access, out IPropertyStore properties);
             [PreserveSig] int GetId([MarshalAs(UnmanagedType.LPWStr)] out string id);
             [PreserveSig] int GetState(out int state);
+        }
+
+        [ComImport, Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        private interface IMMDeviceCollection
+        {
+            [PreserveSig] int GetCount(out int count);
+            [PreserveSig] int Item(int index, out IMMDevice device);
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct PROPERTYKEY { public Guid fmtid; public int pid; }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct PROPVARIANT { public ushort vt, r1, r2, r3; public IntPtr p; public IntPtr p2; }
+
+        [DllImport("ole32.dll")]
+        private static extern int PropVariantClear(ref PROPVARIANT pv);
+
+        [ComImport, Guid("886d8eeb-8cf2-4446-8d02-cdba1dbdcf99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        private interface IPropertyStore
+        {
+            [PreserveSig] int GetCount(out int count);
+            [PreserveSig] int GetAt(int index, out PROPERTYKEY key);
+            [PreserveSig] int GetValue(ref PROPERTYKEY key, out PROPVARIANT value);
+        }
+
+        // Interface non documentée mais stable depuis Windows 7 (utilisée par SoundSwitch, EarTrumpet…)
+        [ComImport, Guid("870af99c-171d-4f9e-af0d-e63df40c2bc9")]
+        private class PolicyConfigClient { }
+
+        [ComImport, Guid("f8679f50-850a-41cf-9c72-430f290290c8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        private interface IPolicyConfig
+        {
+            [PreserveSig] int GetMixFormat(IntPtr id, IntPtr format);
+            [PreserveSig] int GetDeviceFormat(IntPtr id, int def, IntPtr format);
+            [PreserveSig] int ResetDeviceFormat(IntPtr id);
+            [PreserveSig] int SetDeviceFormat(IntPtr id, IntPtr endpointFormat, IntPtr mixFormat);
+            [PreserveSig] int GetProcessingPeriod(IntPtr id, int def, IntPtr defaultPeriod, IntPtr minPeriod);
+            [PreserveSig] int SetProcessingPeriod(IntPtr id, IntPtr period);
+            [PreserveSig] int GetShareMode(IntPtr id, IntPtr mode);
+            [PreserveSig] int SetShareMode(IntPtr id, IntPtr mode);
+            [PreserveSig] int GetPropertyValue(IntPtr id, IntPtr key, IntPtr value);
+            [PreserveSig] int SetPropertyValue(IntPtr id, IntPtr key, IntPtr value);
+            [PreserveSig] int SetDefaultEndpoint([MarshalAs(UnmanagedType.LPWStr)] string id, int role);
+            [PreserveSig] int SetEndpointVisibility(IntPtr id, int visible);
         }
 
         [ComImport, Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]

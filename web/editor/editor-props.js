@@ -18,6 +18,7 @@
     button: { label: "Bouton", icon: "zap", size: [2, 2] },
     discord: { label: "Discord vocal", icon: "headphones", size: [3, 4] },
     cores: { label: "Cœurs CPU", icon: "cpu", size: [4, 2] },
+    mixer: { label: "Mélangeur audio", icon: "sliders-horizontal", size: [4, 3] },
   };
 
   const ACTION_LABELS = {
@@ -213,6 +214,18 @@
           field("Tri", select([["cpu", "CPU %"], ["ram", "RAM"], ["disk", "Disque"]], o.sortBy || "cpu", (v) => { o.sortBy = v; change(); }))));
         root.appendChild(h("p.ed-help.muted", { text: "Rafraîchi toutes les 2,5 s, uniquement quand ce widget est affiché." }));
         break;
+      case "mixer": {
+        root.appendChild(check("Choix de la sortie audio (casque, enceintes…)", o.showOutput !== false, (v) => { o.showOutput = v; change(); }));
+        root.appendChild(check("Uniquement les applis qui jouent du son", !!o.activeOnly, (v) => { o.activeOnly = v; change(); }));
+        root.appendChild(check("Inclure les sons système", !!o.showSystem, (v) => { o.showSystem = v; change(); }));
+        root.appendChild(field("Applications (optionnel)", text((o.apps || []).join(", "), (v) => {
+          const list = v.split(",").map((x) => x.trim()).filter(Boolean).slice(0, 12);
+          if (list.length) o.apps = list; else delete o.apps;
+          change();
+        }, { maxlength: 300, placeholder: "ex. Discord, Spotify, zen (vide = toutes)" })));
+        root.appendChild(h("p.ed-help.muted", { text: "Noms d'exécutables sans .exe. Vide : toutes les applis qui ont du son, sur toutes les sorties." }));
+        break;
+      }
       case "cores":
         root.appendChild(check("Afficher le pourcentage sous chaque barre", o.numbers !== false, (v) => { o.numbers = v; change(); }));
         root.append(...thresholds("cpu.load"));

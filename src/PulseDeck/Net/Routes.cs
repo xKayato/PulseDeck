@@ -268,6 +268,9 @@ namespace PulseDeck.Net
         }
 
         /// <summary>Volume général (0-100), sourdine, micro.</summary>
+        private static readonly System.Text.RegularExpressions.Regex AppName =
+            new System.Text.RegularExpressions.Regex(@"^(#system|[\w .()+-]{1,64})$");
+
         private HttpResponse AudioCommand(HttpRequest req)
         {
             RequireAuth(req);
@@ -279,7 +282,20 @@ namespace PulseDeck.Net
                     Media.CoreAudio.SetMaster((float)(Math.Max(0, Math.Min(100, body.Num("volume"))) / 100.0), null, null);
                 if (body.Bool("mute_toggle")) Media.CoreAudio.ToggleMasterMute();
                 if (body.Bool("mic_toggle")) result["mic_muted"] = Media.CoreAudio.SetMicMute(null);
+                // Mélangeur : une appli qui a une session audio (nom d'exécutable), ou la sortie par défaut
+                if (body.Str("app") is string app)
+                {
+                    if (!AppName.IsMatch(app)) throw new HttpError(400, "application invalide");
+                    float? level = body.Get("app_volume") != null ? (float?)(Math.Max(0, Math.Min(100, body.Num("app_volume"))) / 100.0) : null;
+                    Media.CoreAudio.SetAppVolume(app, level, null, null, body.Bool("app_mute_toggle"));
+                }
+                if (body.Str("output") is string output)
+                {
+                    if (output.Length > 200) throw new HttpError(400, "sortie invalide");
+                    Media.CoreAudio.SetDefaultOutput(output);
+                }
                 _app.Audio.Invalidate();
+                _app.Mixer.Invalidate();
                 return HttpResponse.JsonBody(result);
             }
             catch (InvalidOperationException ex)

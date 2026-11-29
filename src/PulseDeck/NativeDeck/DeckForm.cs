@@ -163,6 +163,7 @@ namespace PulseDeck.NativeDeck
                     case "gauge": case "value": case "card": topics.Add("sensors"); foreach (var t in DeckMetrics.Needs(keys)) topics.Add(t); break;
                     case "chart": topics.Add("sensors"); topics.Add("history"); foreach (var t in DeckMetrics.Needs(keys)) topics.Add(t); break;
                     case "cores": topics.Add("sensors"); topics.Add("cores"); break;
+                    case "mixer": topics.Add("mixer"); break;
                     case "fps": topics.Add("sensors"); topics.Add("fps"); break;
                     case "clock": topics.Add("clock"); break;
                     case "htop": topics.Add("htop"); break;
@@ -479,6 +480,7 @@ namespace PulseDeck.NativeDeck
                 case "button": DrawButton(g, w, o, r, k); break;
                 case "discord": DrawDiscord(g, o, r, k); break;
                 case "cores": DrawCores(g, o, r, k, frame); break;
+                case "mixer": DrawMixer(g, o, r, k); break;
                 default: DrawPanel(g, r, w.Str("type"), null, "", o, k); break;
             }
         }
@@ -678,6 +680,50 @@ namespace PulseDeck.NativeDeck
                     new RectangleF(c.X, c.Y + c.Height * 0.66f, c.Width, c.Height * 0.17f), StringAlignment.Center, StringAlignment.Center);
                 DrawText(g, fps?.Str("src") != null ? "via " + fps.Str("src") : "module FPS inactif", f, _theme.Muted,
                     new RectangleF(c.X, c.Y + c.Height * 0.83f, c.Width, c.Height * 0.17f), StringAlignment.Center, StringAlignment.Center);
+            }
+        }
+
+        /// <summary>Mélangeur natif : un clic sur la barre règle le volume, un clic sur le nom coupe/rétablit.</summary>
+        private void DrawMixer(Graphics g, JObj o, RectangleF r, float k)
+        {
+            var c = DrawPanel(g, r, o.Str("label") ?? "Mélangeur", null, "", o, k);
+            if (!_data.TryGetValue("mixer", out var d) || !(d.Get("apps") is List<object> all)) return;
+            var wanted = (o.Get("apps") as List<object>)?.OfType<string>().Select(a => a.ToLowerInvariant().Replace(".exe", "")).ToList() ?? new List<string>();
+            bool showSystem = o.Get("showSystem") is bool ss && ss, activeOnly = o.Get("activeOnly") is bool ao && ao;
+            var apps = all.OfType<JObj>().Where(a => showSystem || a.Str("process") != "#system")
+                .Where(a => wanted.Count > 0 ? wanted.Contains((a.Str("process") ?? "").ToLowerInvariant()) : !activeOnly || a.Bool("active")).ToList();
+            using (var f = F(11.5f * k))
+            {
+                float rh = Math.Max(f.Height * 2.1f, 26 * k), y = c.Y;
+                foreach (var a in apps)
+                {
+                    if (y + rh > c.Bottom + 1) break;
+                    string proc = a.Str("process");
+                    bool muted = a.Bool("muted");
+                    double vol = a.Num("volume");
+                    var nameR = new RectangleF(c.X, y, c.Width, f.Height);
+                    DrawText(g, a.Str("name") + (muted ? " (muet)" : ""), f, a.Bool("active") ? _theme.Text : _theme.Muted, nameR);
+                    var bar = new RectangleF(c.X, y + f.Height + 3 * k, c.Width, Math.Max(4, 6 * k));
+                    using (var b = new SolidBrush(_theme.Track)) g.FillRectangle(b, bar);
+                    using (var b = new SolidBrush(muted ? _theme.Muted : Accent(o))) g.FillRectangle(b, bar.X, bar.Y, bar.Width * (float)Math.Max(0, Math.Min(1, vol / 100)), bar.Height);
+                    var hit = new RectangleF(bar.X, bar.Y - 6 * k, bar.Width, bar.Height + 12 * k);
+                    _hits.Add(new KeyValuePair<RectangleF, Action<PointF>>(hit, p => MixerCommand(proc, (float)Math.Max(0, Math.Min(1, (p.X - bar.X) / bar.Width)), false)));
+                    _hits.Add(new KeyValuePair<RectangleF, Action<PointF>>(nameR, _ => MixerCommand(proc, null, true)));
+                    y += rh;
+                }
+            }
+        }
+
+        private void MixerCommand(string process, float? level, bool toggleMute)
+        {
+            try
+            {
+                Media.CoreAudio.SetAppVolume(process, level, null, null, toggleMute);
+                _app.Mixer.Invalidate();
+            }
+            catch (Exception ex) when (ex is InvalidOperationException || ex is System.Runtime.InteropServices.COMException)
+            {
+                Log.Debug("Mélangeur : " + ex.Message);
             }
         }
 

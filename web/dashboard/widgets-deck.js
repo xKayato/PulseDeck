@@ -243,5 +243,82 @@
     };
   }
 
-  Object.assign(global.Widgets, { media, button, discord });
+  // --------------------------------------------------------------- mélangeur
+  /** Volume par application + choix de la sortie audio. Le PC relit l'état toutes les 2 s ;
+   *  pendant un réglage, la valeur locale est conservée (pas de saut du curseur). */
+  function mixer(w, ctx) {
+    const o = w.options || {};
+    const { el, body } = shell(w, o.label || "Mélangeur");
+    const outSel = h("select.mixer-out", { "aria-label": "Sortie audio" });
+    outSel.addEventListener("change", () => {
+      haptic();
+      api("/api/audio", { method: "POST", body: { output: outSel.value } })
+        .then(() => ctx.toast("Sortie audio changée"))
+        .catch(() => ctx.toast("Sortie audio refusée"));
+    });
+    const list = h("div.mixer-list");
+    const empty = h("div.sub", { text: "Aucune application ne joue de son" });
+    if (o.showOutput !== false) body.appendChild(outSel);
+    body.appendChild(list);
+    body.style.justifyContent = "flex-start";
+    const rows = new Map();
+    const wanted = (o.apps || []).map((a) => a.toLowerCase().replace(/\.exe$/, ""));
+
+    function row(app) {
+      const name = h("span.mixer-name", { text: app.name });
+      const mute = h("button.media-btn.small", { type: "button", "aria-label": `Sourdine ${app.name}` }, Icons.el("volume-2", 16));
+      const slider = h("input.media-vol", { type: "range", min: 0, max: 100, step: 1, "aria-label": `Volume ${app.name}` });
+      const val = h("span.num.media-vol-val", { text: "--" });
+      const r = { el: h("div.mixer-row", null, mute, h("div.mixer-mid", null, name, slider), val), name, mute, slider, val, busyUntil: 0, timer: null };
+      slider.addEventListener("input", () => {
+        r.busyUntil = performance.now() + 2500;
+        setText(val, slider.value);
+        clearTimeout(r.timer);
+        r.timer = setTimeout(() => api("/api/audio", { method: "POST", body: { app: app.process, app_volume: Number(slider.value) } })
+          .catch((e) => ctx.toast(e.message || "Volume refusé")), 120);
+      });
+      mute.addEventListener("click", () => {
+        haptic();
+        r.busyUntil = performance.now() + 2500;
+        r.el.classList.toggle("muted");
+        api("/api/audio", { method: "POST", body: { app: app.process, app_mute_toggle: true } }).catch((e) => ctx.toast(e.message || "Sourdine refusée"));
+      });
+      return r;
+    }
+
+    return {
+      el, topics: ["mixer"],
+      onData(topic, d) {
+        // Sorties : la sortie par défaut est sélectionnée
+        const outs = d.outputs || [];
+        if (outSel.options.length !== outs.length || [...outSel.options].some((op, i) => op.value !== outs[i].id)) {
+          outSel.replaceChildren(...outs.map((x) => h("option", { value: x.id, text: x.name })));
+        }
+        const def = outs.find((x) => x.default);
+        if (def && document.activeElement !== outSel) outSel.value = def.id;
+
+        let apps = (d.apps || []).filter((a) => o.showSystem || a.process !== "#system");
+        if (wanted.length) apps = apps.filter((a) => wanted.includes(a.process.toLowerCase()));
+        else if (o.activeOnly) apps = apps.filter((a) => a.active);
+        const keep = new Set(apps.map((a) => a.process));
+        for (const [k, r] of rows) if (!keep.has(k)) { r.el.remove(); rows.delete(k); }
+        apps.forEach((a, i) => {
+          let r = rows.get(a.process);
+          if (!r) { r = row(a); rows.set(a.process, r); }
+          if (list.children[i] !== r.el) list.insertBefore(r.el, list.children[i] || null);
+          setText(r.name, a.name);
+          r.el.classList.toggle("idle", !a.active);
+          if (performance.now() > r.busyUntil) {
+            r.slider.value = a.volume;
+            setText(r.val, a.muted ? "muet" : String(a.volume));
+            r.el.classList.toggle("muted", !!a.muted);
+            r.mute.replaceChildren(Icons.el(a.muted ? "volume-x" : "volume-2", 16));
+          }
+        });
+        if (!apps.length) list.replaceChildren(empty); else if (empty.isConnected) empty.remove();
+      },
+    };
+  }
+
+  Object.assign(global.Widgets, { media, button, discord, mixer });
 })(window);

@@ -331,3 +331,15 @@ body.chrome-hidden .grid { padding-top: 8px; }
 .core .num { font-size: clamp(8px, 1.4vmin, 11px); color: var(--muted); }
 .core.state-warn .core-bar i { background: var(--warn); }
 .core.state-crit .core-bar i { background: var(--crit); }
+
+/* ---------------------------------------------------------------- mélangeur */
+.mixer-out { width: 100%; margin-bottom: 6px; font-size: 12px; padding: 4px 6px; border-radius: 6px;
+  background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+.mixer-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+.mixer-row { display: grid; grid-template-columns: auto minmax(0, 1fr) 34px; align-items: center; gap: 8px; }
+.mixer-mid { min-width: 0; display: flex; flex-direction: column; }
+.mixer-name { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mixer-row .media-vol { height: 20px; }
+.mixer-row.idle .mixer-name { color: var(--muted); }
+.mixer-row.muted .media-vol { opacity: .4; }
+.mixer-row.muted .media-btn { color: var(--crit); }
