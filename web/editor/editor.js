@@ -6,6 +6,7 @@
   const { h } = window.Dom;
   const Icons = window.Icons;
   const Props = window.EditorProps;
+  const M = window.Metrics;
   const $ = (id) => document.getElementById(id);
 
   const THEME_LABELS = { dark: "Sombre", light: "Clair", oled: "OLED", neon: "Néon", cyberpunk: "Cyberpunk" };
@@ -194,6 +195,8 @@
         if (rebuildProps) renderProps();
       },
       costOf: (x) => costText(modulesFor(x.type, x.options)),
+      extraMetrics,
+      hwError: state.hwError,
       onDelete: () => removeSelected(),
       onDuplicate: () => duplicateSelected(),
       pickIcon: openIconPicker,
@@ -219,6 +222,7 @@
       case "card": return { kind: "gpu" };
       case "chart": return { metrics: ["cpu.load", "gpu.load"], window: 120 };
       case "htop": return { count: 8, sortBy: "cpu" };
+      case "cores": return { numbers: true };
       case "button": return { label: "Micro", icon: "mic", action: { kind: "audio.mic_toggle" } };
       default: return {};
     }
@@ -368,6 +372,26 @@
     state.meta = await api("/api/editor/meta");
     state.meta.keys = (state.meta.keys || []).map((k) => k.toLowerCase());
     state.templates = state.meta.templates;
+    // Lectures HWiNFO disponibles (liste vide si HWiNFO n'est pas lancé)
+    try {
+      const hw = await api("/api/editor/hwinfo");
+      state.hw = hw.readings || [];
+      state.hwError = hw.available ? null : hw.error;
+      M.learnHw(state.hw);
+    } catch (_) { state.hw = []; }
+  }
+
+  /** Métriques dynamiques proposées dans l'éditeur : disques présents et lectures HWiNFO. */
+  function extraMetrics() {
+    const out = [];
+    const drives = (lastData.sensors && lastData.sensors.disk && lastData.sensors.disk.drives) || [];
+    for (const d of drives) {
+      const name = d.label ? ` (${d.label})` : "";
+      out.push([`drive.${d.letter}.pct`, `Disque ${d.letter}:${name} utilisé (%)`]);
+      out.push([`drive.${d.letter}.free`, `Disque ${d.letter}:${name} libre (Go)`]);
+    }
+    for (const r of state.hw || []) out.push([r.id, `HWiNFO · ${r.sensor} · ${r.label}${r.unit ? ` (${r.unit})` : ""}`]);
+    return out;
   }
 
   async function loadTemplate(id) {
@@ -476,14 +500,29 @@
   // --------------------------------------------------------------- données
   /** Collecteurs mesurés en permanence pendant que l'éditeur est ouvert : on connaît ainsi le coût
    *  d'un widget AVANT de l'ajouter (PresentMon exclu : il ne démarre qu'avec un widget FPS). */
-  const MEASURE_TOPICS = ["selfmon", "sensors", "htop", "media", "audio", "clock"];
+  const MEASURE_TOPICS = ["selfmon", "sensors", "htop", "media", "audio", "clock", "net", "disk", "sys", "cores"];
+
+  /** Source PC d'une métrique (fps → PresentMon, net/disk → netdisk, sys → system, hw → HWiNFO). */
+  function modulesForMetrics(keys) {
+    const mods = new Set(["sensors"]);
+    for (const k of keys) {
+      const need = M.def(k).need || (String(k).startsWith("fps.") ? "fps" : null);
+      if (need === "fps") mods.add("presentmon");
+      else if (need === "net" || need === "disk") mods.add("netdisk");
+      else if (need === "sys" || need === "cores") mods.add("system");
+      else if (need === "hw") mods.add("hwinfo");
+    }
+    return [...mods];
+  }
 
   /** Modules qu'un widget fait tourner sur le PC. */
   function modulesFor(type, options) {
     const o = options || {};
-    const fps = (o.metric || "").startsWith("fps.") || (o.metrics || []).some((m) => m.startsWith("fps."));
     switch (type) {
-      case "gauge": case "value": case "card": case "chart": return fps ? ["sensors", "presentmon"] : ["sensors"];
+      case "gauge": case "value": return modulesForMetrics([o.metric || "cpu.load"]);
+      case "chart": return modulesForMetrics(o.metrics || ["cpu.load", "gpu.load"]);
+      case "card": return ["sensors"];
+      case "cores": return ["sensors", "system"];
       case "fps": return ["sensors", "presentmon"];
       case "htop": return ["processes"];
       case "media": return ["media", "audio"];

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -18,7 +18,7 @@ namespace PulseDeck.Core
         public const int MaxUserTemplates = 100;
         public const int MaxGrid = 48;
 
-        public static readonly string[] WidgetTypes = { "gauge", "value", "card", "chart", "clock", "fps", "htop", "selfmon", "media", "button", "discord" };
+        public static readonly string[] WidgetTypes = { "gauge", "value", "card", "chart", "clock", "fps", "htop", "selfmon", "media", "button", "discord", "cores" };
         public static readonly string[] Themes = { "dark", "light", "oled", "neon", "cyberpunk" };
 
         private static readonly Regex IdPattern = new Regex("^[a-z0-9][a-z0-9_-]{0,63}$", RegexOptions.CultureInvariant);
@@ -219,6 +219,7 @@ namespace PulseDeck.Core
                 case "clock": Bool("seconds"); Bool("date"); break;
                 case "htop": Num("count", 1, 30); Pick("sortBy", "cpu", "ram", "disk"); break;
                 case "selfmon": Bool("showModules"); break;
+                case "cores": Bool("numbers"); break;
                 case "media": Bool("showVolume"); break;
                 case "discord": Bool("showMembers"); Bool("showControls"); break;
                 case "button":

@@ -63,6 +63,13 @@ namespace PulseDeck.Net
             // Éditeur HUD : 127.0.0.1 uniquement
             Get("/api/editor/meta", EditorMeta);
             Get("/api/editor/pairing", EditorPairing);
+            Get("/api/editor/hwinfo", req =>
+            {
+                RequireEditor(req);
+                try { return HttpResponse.JsonBody(new JObj { ["available"] = true, ["readings"] = Sensors.HwinfoProvider.Catalog().Cast<object>().ToList() }); }
+                catch (Exception ex) when (ex is InvalidOperationException || ex is UnauthorizedAccessException || ex is System.IO.IOException)
+                { return HttpResponse.JsonBody(new JObj { ["available"] = false, ["error"] = ex.Message, ["readings"] = new List<object>() }); }
+            });
             Get("/api/editor/discord", req => { RequireEditor(req); return HttpResponse.JsonBody(DiscordStatus()); });
             Post("/api/editor/discord", DiscordSave);
             _exact["POST /api/editor/discord/connect"] = DiscordConnect;
@@ -442,6 +449,7 @@ namespace PulseDeck.Net
             try { saved = _templates.Save(id, req.BodyJson()); }
             catch (FormatException ex) { throw new HttpError(400, ex.Message); }
             Log.Info($"Template enregistré : {id}");
+            _app.Sensors.InvalidateHwWanted();
             _ = _app.Hub.PublishAsync("templates", new JObj { ["changed"] = id, ["ts"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() });
             return HttpResponse.JsonBody(saved);
         }

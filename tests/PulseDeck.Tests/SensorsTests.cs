@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using PulseDeck.Core;
 using PulseDeck.Sensors;
 using Xunit;
@@ -9,6 +9,35 @@ namespace PulseDeck.Tests
     {
         private static GpuDevice Gpu(string id, bool integrated, double vram) =>
             new GpuDevice { Id = id, Name = id, Integrated = integrated, DedicatedMb = vram, Luid = "luid_" + id };
+
+        [Fact]
+        public void HwinfoIdIsStableAndShort()
+        {
+            string a = HwinfoProvider.MakeId("ASUS ROG STRIX B650E-F (Nuvoton NCT6799D)", "CPU");
+            Assert.Equal(a, HwinfoProvider.MakeId("ASUS ROG STRIX B650E-F (Nuvoton NCT6799D)", "CPU"));
+            Assert.NotEqual(a, HwinfoProvider.MakeId("ASUS ROG STRIX B650E-F (Nuvoton NCT6799D)", "Chipset"));
+            Assert.Matches("^hw:[0-9a-f]{8}$", a);
+        }
+
+        [Fact]
+        public void OptionalSectionsOnlyWhenWanted()
+        {
+            var f = new SensorFrame(new List<GpuDevice>());
+            Assert.Null(f.ToJson().Get("net"));
+            f.Wanted.Add("net");
+            f.NetData.DownBps = 2048;
+            Assert.Equal(2048.0, f.ToJson().Obj("net").Num("down_bps"));
+        }
+
+        [Fact]
+        public void NativeDeckResolvesDynamicKeys()
+        {
+            var frame = Json.ParseObject("{\"disk\":{\"drives\":[{\"letter\":\"C\",\"pct\":68.5,\"free_gb\":292}]},\"hw\":{\"hw:0000abcd\":{\"v\":1234,\"unit\":\"RPM\",\"label\":\"CPU Fan\"}}}");
+            Assert.Equal(68.5, PulseDeck.NativeDeck.DeckMetrics.Value(frame, "drive.C.pct", null));
+            Assert.Equal(1234.0, PulseDeck.NativeDeck.DeckMetrics.Value(frame, "hw:0000abcd", null));
+            Assert.Null(PulseDeck.NativeDeck.DeckMetrics.Value(frame, "drive.Z.pct", null));
+            Assert.Equal(new[] { "disk", "hw" }, PulseDeck.NativeDeck.DeckMetrics.Needs(new[] { "drive.C.pct", "hw:0000abcd", "cpu.load" }));
+        }
 
         [Fact]
         public void FirstSourceWins()

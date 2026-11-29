@@ -1,4 +1,6 @@
-using System;
+﻿using System;
+using System.Collections.Generic;
+using PulseDeck.Core;
 using System.IO;
 using System.IO.MemoryMappedFiles;
 using System.Text;
@@ -17,9 +19,9 @@ namespace PulseDeck.Sensors
         private const uint SignatureDead = 0x44414544; // 'DEAD'
         private const int HeaderSize = 44;
         // HWiNFO_SENSORS_READING_ELEMENT (pack 1)
-        private const int RdType = 0, RdSensorIndex = 4, RdLabelOrig = 12, RdValue = 284;
+        private const int RdType = 0, RdSensorIndex = 4, RdLabelOrig = 12, RdLabelUser = 140, RdUnit = 268, RdValue = 284;
         // HWiNFO_SENSORS_SENSOR_ELEMENT (pack 1)
-        private const int SnNameOrig = 8;
+        private const int SnNameOrig = 8, SnNameUser = 136;
         private const uint TypeTemp = 1, TypePower = 5;
 
         /// <summary>Libellés de température CPU, par ordre de préférence (Intel puis AMD).</summary>
@@ -35,6 +37,9 @@ namespace PulseDeck.Sensors
         private int _offReading, _sizeReading, _numReading, _offSensor, _sizeSensor, _numSensor;
         private int _tempIndex = -1, _powerIndex = -1;
         private int _polls;
+        /// <summary>Lectures choisies dans l'éditeur : id stable → index courant.</summary>
+        private readonly Dictionary<string, int> _wantedIndex = new Dictionary<string, int>(StringComparer.Ordinal);
+        private HashSet<string> _wantedIds = new HashSet<string>(StringComparer.Ordinal);
 
         public override void Open(SensorContext ctx)
         {
@@ -99,10 +104,69 @@ namespace PulseDeck.Sensors
                 if (type == TypeTemp && rank < bestTemp) { bestTemp = rank; _tempIndex = i; }
                 if (type == TypePower && rank < bestPower) { bestPower = rank; _powerIndex = i; }
             }
-            Detail = _tempIndex >= 0 ? $"{_numReading} lectures" : "aucune température CPU trouvée";
+            _wantedIndex.Clear();
+            if (_wantedIds.Count > 0)
+                for (int i = 0; i < _numReading; i++)
+                {
+                    string id = IdAt(i, out _, out _);
+                    if (id != null && _wantedIds.Contains(id)) _wantedIndex[id] = i;
+                }
+            Detail = _tempIndex >= 0 || _wantedIndex.Count > 0 ? $"{_numReading} lectures" : "aucune température CPU trouvée";
         }
 
-        public override bool IsNeeded(SensorFrame f) => f.CpuData.Temp == null || f.CpuData.PowerW == null;
+        public override bool IsNeeded(SensorFrame f) =>
+            f.CpuData.Temp == null || f.CpuData.PowerW == null || (f.Wanted.Contains("hw") && f.HwWanted.Count > 0);
+
+        /// <summary>Identifiant stable d'une lecture : FNV-1a(capteur | libellé d'origine), indépendant de l'ordre.</summary>
+        public static string MakeId(string sensor, string label)
+        {
+            uint h = 2166136261;
+            foreach (char c in sensor + "|" + label) { h ^= c; h *= 16777619; }
+            return "hw:" + h.ToString("x8");
+        }
+
+        private string IdAt(int i, out string sensorName, out string label)
+        {
+            long off = _offReading + (long)i * _sizeReading;
+            int sensor = _view.ReadInt32(off + RdSensorIndex);
+            sensorName = label = null;
+            if (sensor < 0 || sensor >= _numSensor) return null;
+            sensorName = Ansi(_offSensor + (long)sensor * _sizeSensor + SnNameOrig, 128);
+            label = Ansi(off + RdLabelOrig, 128);
+            return MakeId(sensorName, label);
+        }
+
+        /// <summary>Catalogue complet pour l'éditeur (ouvre et referme la mémoire partagée).</summary>
+        public static List<JObj> Catalog()
+        {
+            var p = new HwinfoProvider();
+            var list = new List<JObj>();
+            try
+            {
+                p.Open(null);
+                for (int i = 0; i < p._numReading; i++)
+                {
+                    long off = p._offReading + (long)i * p._sizeReading;
+                    uint type = p._view.ReadUInt32(off + RdType);
+                    if (type == 0) continue;
+                    string id = p.IdAt(i, out string sensorName, out string label);
+                    if (id == null) continue;
+                    int sensor = p._view.ReadInt32(off + RdSensorIndex);
+                    string sensorUser = p.Ansi(p._offSensor + (long)sensor * p._sizeSensor + SnNameUser, 128);
+                    string labelUser = p.Ansi(off + RdLabelUser, 128);
+                    list.Add(new JObj
+                    {
+                        ["id"] = id,
+                        ["sensor"] = string.IsNullOrEmpty(sensorUser) ? sensorName : sensorUser,
+                        ["label"] = string.IsNullOrEmpty(labelUser) ? label : labelUser,
+                        ["unit"] = p.Ansi(off + RdUnit, 16),
+                        ["value"] = p.Read(i),
+                    });
+                }
+            }
+            finally { p.Close(); }
+            return list;
+        }
 
         public override void Close()
         {
@@ -118,6 +182,27 @@ namespace PulseDeck.Sensors
             ReadHeader(_view);
             if (Required > _mapped) Map();
             if (_numReading != oldNum || ++_polls >= 30) Locate();
+            if (f.Wanted.Contains("hw") && !f.HwWanted.SetEquals(_wantedIds))
+            {
+                _wantedIds = new HashSet<string>(f.HwWanted, StringComparer.Ordinal);
+                Locate();
+            }
+            if (f.Wanted.Contains("hw"))
+                foreach (var kv in _wantedIndex)
+                {
+                    double? v = Read(kv.Value);
+                    if (!v.HasValue) continue;
+                    long off = _offReading + (long)kv.Value * _sizeReading;
+                    int sensor = _view.ReadInt32(off + RdSensorIndex);
+                    string labelUser = Ansi(off + RdLabelUser, 128);
+                    f.Hw[kv.Key] = new SensorFrame.HwValue
+                    {
+                        Value = v.Value,
+                        Unit = Ansi(off + RdUnit, 16),
+                        Label = string.IsNullOrEmpty(labelUser) ? Ansi(off + RdLabelOrig, 128) : labelUser,
+                        Sensor = Ansi(_offSensor + (long)sensor * _sizeSensor + SnNameUser, 128),
+                    };
+                }
             var cpu = f.CpuData;
             if (_tempIndex >= 0) SensorFrame.Fill(ref cpu.Temp, Read(_tempIndex), cpu.Src, "temp", Src);
             if (_powerIndex >= 0) SensorFrame.Fill(ref cpu.PowerW, Read(_powerIndex), cpu.Src, "power", Src);

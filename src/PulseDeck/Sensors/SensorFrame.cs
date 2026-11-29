@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using PulseDeck.Core;
@@ -38,6 +38,24 @@ namespace PulseDeck.Sensors
             public double? Avg, Low1, Low01, FrameTimeMs;
             public string Src, App;
         }
+
+        public sealed class Net { public double? DownBps, UpBps, PingMs; public string PingHost; }
+        public sealed class Drive { public string Letter, Label; public double TotalGb, FreeGb; }
+        public sealed class Disk { public double? ReadBps, WriteBps, ActivePct; public List<Drive> Drives; }
+        public sealed class Sys { public double? UptimeS, BatteryPct; public bool? Charging; public long? Processes, Threads, Handles; }
+        public sealed class HwValue { public double Value; public string Unit, Label, Sensor; }
+
+        public readonly Net NetData = new Net();
+        public readonly Disk DiskData = new Disk();
+        public readonly Sys SysData = new Sys();
+        /// <summary>Charge par cœur logique (%), null si non demandée.</summary>
+        public double[] CoreLoads;
+        /// <summary>Lectures HWiNFO choisies dans l'éditeur (id → valeur).</summary>
+        public readonly Dictionary<string, HwValue> Hw = new Dictionary<string, HwValue>(StringComparer.Ordinal);
+        /// <summary>Topics marqueurs actifs (net, disk, sys, cores, hw, fps) : une source n'est lue que si un écran l'affiche.</summary>
+        public HashSet<string> Wanted = new HashSet<string>(StringComparer.Ordinal);
+        /// <summary>Identifiants HWiNFO utilisés par les profils.</summary>
+        public HashSet<string> HwWanted = new HashSet<string>(StringComparer.Ordinal);
 
         public readonly Cpu CpuData = new Cpu();
         public readonly Ram RamData = new Ram();
@@ -102,7 +120,7 @@ namespace PulseDeck.Sensors
                     ["src"] = SrcJson(g.Src),
                 });
             }
-            return new JObj
+            var json = new JObj
             {
                 ["ts"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
                 ["cpu"] = new JObj
@@ -136,6 +154,36 @@ namespace PulseDeck.Sensors
                     ["app"] = FpsData.App,
                 },
             };
+            // Sections optionnelles : envoyées seulement si un écran les affiche (messages plus courts)
+            if (Wanted.Contains("net"))
+                json["net"] = new JObj { ["down_bps"] = R(NetData.DownBps, 0), ["up_bps"] = R(NetData.UpBps, 0), ["ping_ms"] = R(NetData.PingMs, 0), ["ping_host"] = NetData.PingHost };
+            if (Wanted.Contains("disk"))
+            {
+                var drives = new List<object>();
+                foreach (var d in DiskData.Drives ?? new List<Drive>())
+                    drives.Add(new JObj
+                    {
+                        ["letter"] = d.Letter, ["label"] = d.Label,
+                        ["total_gb"] = Math.Round(d.TotalGb, 1), ["free_gb"] = Math.Round(d.FreeGb, 1),
+                        ["pct"] = d.TotalGb > 0 ? Math.Round((d.TotalGb - d.FreeGb) / d.TotalGb * 100, 1) : 0.0,
+                    });
+                json["disk"] = new JObj { ["read_bps"] = R(DiskData.ReadBps, 0), ["write_bps"] = R(DiskData.WriteBps, 0), ["active"] = R(DiskData.ActivePct), ["drives"] = drives };
+            }
+            if (Wanted.Contains("sys"))
+                json["sys"] = new JObj
+                {
+                    ["uptime_s"] = R(SysData.UptimeS, 0), ["battery"] = R(SysData.BatteryPct, 0), ["charging"] = SysData.Charging,
+                    ["processes"] = SysData.Processes, ["threads"] = SysData.Threads, ["handles"] = SysData.Handles,
+                };
+            if (Wanted.Contains("cores") && CoreLoads != null)
+                json["cores"] = new JObj { ["load"] = CoreLoads.Select(v => (object)Math.Round(v, 0)).ToList() };
+            if (Hw.Count > 0)
+            {
+                var hw = new JObj();
+                foreach (var kv in Hw) hw[kv.Key] = new JObj { ["v"] = Math.Round(kv.Value.Value, 2), ["unit"] = kv.Value.Unit, ["label"] = kv.Value.Label, ["sensor"] = kv.Value.Sensor };
+                json["hw"] = hw;
+            }
+            return json;
         }
     }
 }

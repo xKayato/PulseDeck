@@ -17,6 +17,7 @@
     media: { label: "Média", icon: "eighth-notes", size: [5, 3] },
     button: { label: "Bouton", icon: "zap", size: [2, 2] },
     discord: { label: "Discord vocal", icon: "headphones", size: [3, 4] },
+    cores: { label: "Cœurs CPU", icon: "cpu", size: [4, 2] },
   };
 
   const ACTION_LABELS = {
@@ -95,8 +96,13 @@
     return field("Sous-titre", h("div", { style: { display: "grid", gap: "4px" } }, sel, custom));
   }
 
-  function metricOptions(filter) {
-    return Object.entries(M.METRICS).filter(([k]) => !filter || filter(k)).map(([k, d]) => [k, `${d.long} (${k})`]);
+  let extraMetrics = () => [];
+  function metricOptions(filter, current) {
+    const list = Object.entries(M.METRICS).filter(([k]) => !filter || filter(k)).map(([k, d]) => [k, `${d.long} (${k})`]);
+    for (const [k, label] of extraMetrics()) if (!filter || filter(k)) list.push([k, label]);
+    // Métrique enregistrée mais absente (disque débranché, HWiNFO fermé) : on la garde sélectionnable
+    if (current && !list.some(([k]) => k === current)) list.push([current, `${M.def(current).long || current} (indisponible)`]);
+    return list;
   }
 
   // -------------------------------------------------------------- panneau
@@ -114,6 +120,7 @@
         h("strong", { text: "Enregistrer" }), " les envoie aux téléphones, qui se rechargent automatiquement."));
       return;
     }
+    extraMetrics = env.extraMetrics || (() => []);
     const o = (w.options = w.options || {});
     const info = TYPE_INFO[w.type] || { label: w.type, icon: "box" };
     // rebuild = true : le panneau est reconstruit (ex. type d'action changé => nouveaux réglages)
@@ -161,7 +168,12 @@
     switch (w.type) {
       case "gauge":
       case "value":
-        root.appendChild(field("Métrique", select(metricOptions(), o.metric || "cpu.load", (v) => { o.metric = v; change(); })));
+        root.appendChild(field("Métrique", select(metricOptions(null, o.metric), o.metric || "cpu.load", (v) => { o.metric = v; change(true); })));
+        if ((o.metric || "").startsWith("hw:") || env.hwError) root.appendChild(h("p.ed-help.muted", { text: env.hwError
+          ? `Capteurs HWiNFO : ${env.hwError}. Lancez HWiNFO avec « Shared Memory Support » pour choisir n'importe quel capteur (carte mère, ventilateurs, SSD…).`
+          : "Lecture HWiNFO : HWiNFO doit rester lancé (mémoire partagée activée)." }));
+        if (o.metric === "net.ping") root.appendChild(h("p.ed-help.muted", { text: "Ping vers votre box par défaut. Pour un serveur Internet, renseignez « sensors.ping_host » dans config.local.json." }));
+        if (o.metric === "phone.battery") root.appendChild(h("p.ed-help.muted", { text: "Batterie de l'écran qui affiche le dashboard. Fournie par Chrome, Edge et Samsung Internet ; Firefox et Safari ne la donnent pas." }));
         if ((o.metric || "").match(/^(gpu|vram)\./)) root.appendChild(gpuSelect());
         root.append(...thresholds(o.metric || "cpu.load"));
         break;
@@ -173,7 +185,7 @@
       case "chart": {
         const sel = new Set(o.metrics || ["cpu.load", "gpu.load"]);
         const box = h("div.ed-checks");
-        for (const [k, label] of metricOptions((k) => !!M.def(k).history)) {
+        for (const [k, label] of metricOptions((k) => !M.def(k).fmt)) {
           const i = h("input", { type: "checkbox" });
           i.checked = sel.has(k);
           i.addEventListener("change", () => {
@@ -200,6 +212,10 @@
           field("Nombre (X)", number(o.count || 8, (v) => { o.count = Math.max(1, Math.min(30, v || 8)); change(); }, { min: 1, max: 30 })),
           field("Tri", select([["cpu", "CPU %"], ["ram", "RAM"], ["disk", "Disque"]], o.sortBy || "cpu", (v) => { o.sortBy = v; change(); }))));
         root.appendChild(h("p.ed-help.muted", { text: "Rafraîchi toutes les 2,5 s, uniquement quand ce widget est affiché." }));
+        break;
+      case "cores":
+        root.appendChild(check("Afficher le pourcentage sous chaque barre", o.numbers !== false, (v) => { o.numbers = v; change(); }));
+        root.append(...thresholds("cpu.load"));
         break;
       case "selfmon":
         root.appendChild(check("Afficher les modules (avec interrupteurs)", o.showModules !== false, (v) => { o.showModules = v; change(); }));

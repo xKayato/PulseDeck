@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -155,11 +155,14 @@ namespace PulseDeck.NativeDeck
             foreach (var w in Widgets)
             {
                 var o = w.Obj("options") ?? new JObj();
-                bool fps = (o.Str("metric") ?? "").StartsWith("fps.") || (o.Get("metrics") as List<object>)?.OfType<string>().Any(m => m.StartsWith("fps.")) == true;
+                var keys = new List<string>();
+                if (o.Str("metric") is string m0) keys.Add(m0);
+                if (o.Get("metrics") is List<object> ms) keys.AddRange(ms.OfType<string>());
                 switch (w.Str("type"))
                 {
-                    case "gauge": case "value": case "card": topics.Add("sensors"); if (fps) topics.Add("fps"); break;
-                    case "chart": topics.Add("sensors"); topics.Add("history"); if (fps) topics.Add("fps"); break;
+                    case "gauge": case "value": case "card": topics.Add("sensors"); foreach (var t in DeckMetrics.Needs(keys)) topics.Add(t); break;
+                    case "chart": topics.Add("sensors"); topics.Add("history"); foreach (var t in DeckMetrics.Needs(keys)) topics.Add(t); break;
+                    case "cores": topics.Add("sensors"); topics.Add("cores"); break;
                     case "fps": topics.Add("sensors"); topics.Add("fps"); break;
                     case "clock": topics.Add("clock"); break;
                     case "htop": topics.Add("htop"); break;
@@ -195,6 +198,7 @@ namespace PulseDeck.NativeDeck
                 return;
             }
             _data[topic] = d;
+            if (topic == "sensors") DeckMetrics.LearnHw(d);
             if (topic == "sensors")
                 foreach (var key in DeckMetrics.All.Keys.Where(k => DeckMetrics.Get(k).History != null))
                 {
@@ -474,6 +478,7 @@ namespace PulseDeck.NativeDeck
                 case "media": DrawMedia(g, o, r, k); break;
                 case "button": DrawButton(g, w, o, r, k); break;
                 case "discord": DrawDiscord(g, o, r, k); break;
+                case "cores": DrawCores(g, o, r, k, frame); break;
                 default: DrawPanel(g, r, w.Str("type"), null, "", o, k); break;
             }
         }
@@ -673,6 +678,28 @@ namespace PulseDeck.NativeDeck
                     new RectangleF(c.X, c.Y + c.Height * 0.66f, c.Width, c.Height * 0.17f), StringAlignment.Center, StringAlignment.Center);
                 DrawText(g, fps?.Str("src") != null ? "via " + fps.Str("src") : "module FPS inactif", f, _theme.Muted,
                     new RectangleF(c.X, c.Y + c.Height * 0.83f, c.Width, c.Height * 0.17f), StringAlignment.Center, StringAlignment.Center);
+            }
+        }
+
+        private void DrawCores(Graphics g, JObj o, RectangleF r, float k, JObj frame)
+        {
+            var c = DrawPanel(g, r, o.Str("label") ?? "Cœurs CPU", Sub(o, "cpu.load"), "", o, k);
+            if (!(frame?.Obj("cores")?.Get("load") is List<object> loads) || loads.Count == 0) return;
+            bool numbers = !(o.Get("numbers") is bool nb) || nb;
+            float gap = 3 * k, bw = (c.Width - gap * (loads.Count - 1)) / loads.Count;
+            using (var f = F(Math.Max(7, Math.Min(10 * k, bw * 0.5f)), FontStyle.Regular, true))
+            {
+                float numH = numbers ? f.Height : 0;
+                for (int i = 0; i < loads.Count; i++)
+                {
+                    double v = Json.ToDouble(loads[i], 0);
+                    var bar = new RectangleF(c.X + i * (bw + gap), c.Y, bw, c.Height - numH);
+                    using (var b = new SolidBrush(_theme.Track)) g.FillRectangle(b, bar);
+                    float hgt = bar.Height * (float)Math.Max(0, Math.Min(1, v / 100));
+                    string st = DeckMetrics.State(v, "cpu.load", o);
+                    using (var b = new SolidBrush(AlertColor(st, Accent(o)))) g.FillRectangle(b, bar.X, bar.Bottom - hgt, bar.Width, hgt);
+                    if (numbers) DrawText(g, v.ToString("0", Fr), f, _theme.Muted, new RectangleF(bar.X - 4, bar.Bottom, bar.Width + 8, numH), StringAlignment.Center);
+                }
             }
         }
 

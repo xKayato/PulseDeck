@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -16,7 +16,7 @@ namespace PulseDeck.Collectors
         public override string Label => "Capteurs";
         public override string Topic => "sensors";
         /// <summary>« fps » : marqueur publié par les widgets FPS, qui autorise le module PresentMon.</summary>
-        public override string[] WakeTopics => new[] { "sensors", "history", "fps" };
+        public override string[] WakeTopics => new[] { "sensors", "history", "fps", "net", "disk", "sys", "cores", "hw" };
 
         private const int RetryMs = 30000;
         private const int MaxErrors = 3;
@@ -39,6 +39,8 @@ namespace PulseDeck.Collectors
                 new PdhGpuProvider(),
                 new AcpiThermalProvider(),
                 new PresentMonProvider(),
+                new NetDiskProvider(app.Config),
+                new SystemProvider(),
             };
         }
 
@@ -83,6 +85,38 @@ namespace PulseDeck.Collectors
 
         private long Now => _clock.ElapsedMilliseconds;
 
+        private HashSet<string> _hwWanted = new HashSet<string>(StringComparer.Ordinal);
+        private long _hwWantedAt = -1;
+
+        /// <summary>Lectures HWiNFO utilisées par les profils (relu toutes les 10 s : aucune donnée envoyée inutilement).</summary>
+        private HashSet<string> HwWanted()
+        {
+            if (_hwWantedAt >= 0 && Now - _hwWantedAt < 10000) return _hwWanted;
+            _hwWantedAt = Now;
+            var set = new HashSet<string>(StringComparer.Ordinal);
+            try
+            {
+                foreach (var t in App.Templates.List())
+                {
+                    var tpl = App.Templates.Get(t.Str("id"));
+                    if (!(tpl?.Get("widgets") is List<object> widgets)) continue;
+                    foreach (var w in widgets.OfType<JObj>())
+                    {
+                        var o = w.Obj("options");
+                        if (o == null) continue;
+                        if (o.Str("metric") is string m && m.StartsWith("hw:")) set.Add(m);
+                        if (o.Get("metrics") is List<object> ms) foreach (var x in ms.OfType<string>().Where(x => x.StartsWith("hw:"))) set.Add(x);
+                    }
+                }
+            }
+            catch (Exception ex) { Log.Debug("Profils (HWiNFO) : " + ex.Message); }
+            _hwWanted = set;
+            return set;
+        }
+
+        /// <summary>L'éditeur vient d'enregistrer un profil : relire les lectures HWiNFO demandées.</summary>
+        public void InvalidateHwWanted() => _hwWantedAt = -1;
+
         private void CloseProvider(SensorProvider p, CollectorStatus status)
         {
             if (p.IsOpen)
@@ -99,8 +133,10 @@ namespace PulseDeck.Collectors
             var frame = new SensorFrame(Gpus)
             {
                 SelectedGpuId = SelectedGpuId(),
-                FpsWanted = App.Hub.ActiveTopics().Contains("fps"),
             };
+            frame.Wanted = App.Hub.ActiveTopics();
+            frame.FpsWanted = frame.Wanted.Contains("fps");
+            if (frame.Wanted.Contains("hw")) frame.HwWanted = HwWanted();
             foreach (var p in Providers)
             {
                 if (!App.Config.GetBool("modules." + p.Name, true))

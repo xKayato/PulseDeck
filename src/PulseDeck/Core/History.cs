@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using PulseDeck.Sensors;
 
@@ -8,7 +8,7 @@ namespace PulseDeck.Core
     /// Alimenté uniquement pendant que des clients regardent (mode veille sinon).</summary>
     public sealed class History
     {
-        public static readonly string[] Series = { "cpu.load", "cpu.temp", "gpu.load", "gpu.temp", "ram.pct", "vram.pct", "fps" };
+        public static readonly string[] Series = { "cpu.load", "cpu.temp", "gpu.load", "gpu.temp", "ram.pct", "vram.pct", "fps", "net.down", "net.up", "disk.active" };
         public const int MaxSeconds = 900;
 
         private readonly object _gate = new object();
@@ -41,7 +41,8 @@ namespace PulseDeck.Core
         {
             var g = f.Selected;
             double? vramPct = g != null && g.VramUsedMb.HasValue && g.VramTotalMb > 0 ? g.VramUsedMb / g.VramTotalMb * 100 : null;
-            double?[] values = { f.CpuData.Load, f.CpuData.Temp, g?.Load, g?.Temp, f.RamData.Pct, vramPct, f.FpsData.Avg };
+            double?[] values = { f.CpuData.Load, f.CpuData.Temp, g?.Load, g?.Temp, f.RamData.Pct, vramPct, f.FpsData.Avg,
+                f.NetData.DownBps / 1048576, f.NetData.UpBps / 1048576, f.DiskData.ActivePct };
             lock (_gate)
             {
                 _head = (_head + 1) % MaxSeconds;

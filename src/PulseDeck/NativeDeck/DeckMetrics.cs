@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -14,6 +14,11 @@ namespace PulseDeck.NativeDeck
             public string Label, Long, Unit, History;
             public double? Min, Max, Warn, Crit;
             public Func<JObj, JObj, double?> Get;
+            /// <summary>Topic marqueur requis (fps, net, disk, sys, hw) ; null = « sensors » suffit.</summary>
+            public string Need;
+            /// <summary>Décimales par défaut ; -1 = automatique (1 si inférieur à 10).</summary>
+            public int? Digits;
+            public bool Duration;
         }
 
         private static double? N(object v) => v == null ? (double?)null : Json.ToDouble(v, double.NaN) is double d && !double.IsNaN(d) ? d : (double?)null;
@@ -34,10 +39,73 @@ namespace PulseDeck.NativeDeck
             ["ram.pct"] = new Def { Label = "RAM", Long = "RAM utilisée", Unit = "%", Min = 0, Max = 100, Warn = 80, Crit = 90, History = "ram.pct", Get = (f, g) => N(f.Obj("ram")?.Get("pct")) },
             ["ram.used"] = new Def { Label = "RAM", Long = "RAM utilisée", Unit = "Go", Get = (f, g) => N(f.Obj("ram")?.Get("used_gb")) },
             ["fps.avg"] = new Def { Label = "FPS", Long = "Images/s", Unit = "FPS", Min = 0, Max = 240, History = "fps", Get = (f, g) => N(f.Obj("fps")?.Get("avg")) },
-            ["fps.low1"] = new Def { Label = "1% low", Long = "FPS 1 % low", Unit = "FPS", Min = 0, Max = 240, Get = (f, g) => N(f.Obj("fps")?.Get("low1")) },
+            ["fps.low1"] = new Def { Label = "1% low", Long = "FPS 1 % low", Unit = "FPS", Min = 0, Max = 240, Need = "fps", Get = (f, g) => N(f.Obj("fps")?.Get("low1")) },
+            ["fps.low01"] = new Def { Label = "0,1% low", Long = "FPS 0,1 % low", Unit = "FPS", Min = 0, Max = 240, Need = "fps", Get = (f, g) => N(f.Obj("fps")?.Get("low01")) },
+            ["fps.frametime"] = new Def { Label = "Frametime", Long = "Temps de frame", Unit = "ms", Min = 0, Max = 50, Digits = 1, Need = "fps", Get = (f, g) => N(f.Obj("fps")?.Get("frametime_ms")) },
+            ["gpu.memclock"] = new Def { Label = "VRAM", Long = "Fréquence mémoire GPU", Unit = "MHz", Get = (f, g) => N(g?.Get("mem_clock_mhz")) },
+            ["ram.speed"] = new Def { Label = "RAM", Long = "Vitesse RAM", Unit = "MT/s", Get = (f, g) => N(f.Obj("ram")?.Get("speed_mts")) },
+            ["net.down"] = new Def { Label = "Réception", Long = "Débit descendant", Unit = "Mo/s", Min = 0, Need = "net", History = "net.down", Digits = -1, Get = (f, g) => N(f.Obj("net")?.Get("down_bps")) / 1048576 },
+            ["net.up"] = new Def { Label = "Envoi", Long = "Débit montant", Unit = "Mo/s", Min = 0, Need = "net", History = "net.up", Digits = -1, Get = (f, g) => N(f.Obj("net")?.Get("up_bps")) / 1048576 },
+            ["net.ping"] = new Def { Label = "Ping", Long = "Ping", Unit = "ms", Min = 0, Max = 200, Warn = 60, Crit = 120, Need = "net", Get = (f, g) => N(f.Obj("net")?.Get("ping_ms")) },
+            ["disk.read"] = new Def { Label = "Lecture", Long = "Lecture disques", Unit = "Mo/s", Min = 0, Need = "disk", Digits = -1, Get = (f, g) => N(f.Obj("disk")?.Get("read_bps")) / 1048576 },
+            ["disk.write"] = new Def { Label = "Écriture", Long = "Écriture disques", Unit = "Mo/s", Min = 0, Need = "disk", Digits = -1, Get = (f, g) => N(f.Obj("disk")?.Get("write_bps")) / 1048576 },
+            ["disk.active"] = new Def { Label = "Disques", Long = "Activité disques", Unit = "%", Min = 0, Max = 100, Need = "disk", History = "disk.active", Get = (f, g) => N(f.Obj("disk")?.Get("active")) },
+            ["sys.uptime"] = new Def { Label = "Uptime", Long = "Allumé depuis", Unit = "", Need = "sys", Duration = true, Get = (f, g) => N(f.Obj("sys")?.Get("uptime_s")) },
+            ["sys.battery"] = new Def { Label = "Batterie", Long = "Batterie du PC", Unit = "%", Min = 0, Max = 100, Need = "sys", Get = (f, g) => N(f.Obj("sys")?.Get("battery")) },
+            ["sys.processes"] = new Def { Label = "Processus", Long = "Nombre de processus", Unit = "", Need = "sys", Get = (f, g) => N(f.Obj("sys")?.Get("processes")) },
+            ["phone.battery"] = new Def { Label = "Batterie", Long = "Batterie (sur téléphone uniquement)", Unit = "%", Min = 0, Max = 100, Get = (f, g) => null },
+            ["sys.threads"] = new Def { Label = "Threads", Long = "Nombre de threads", Unit = "", Need = "sys", Get = (f, g) => N(f.Obj("sys")?.Get("threads")) },
         };
 
-        public static Def Get(string key) => key != null && All.TryGetValue(key, out var d) ? d : new Def { Label = key ?? "?", Long = key ?? "?", Unit = "", Get = (f, g) => null };
+        private static readonly Dictionary<string, Def> Dynamic = new Dictionary<string, Def>(StringComparer.Ordinal);
+
+        /// <summary>Clés dynamiques (comme metrics.js) : drive.C.pct / drive.C.free et lectures HWiNFO hw:xxxxxxxx.</summary>
+        private static Def Dyn(string key)
+        {
+            if (key == null) return null;
+            lock (Dynamic)
+            {
+                if (Dynamic.TryGetValue(key, out var d)) return d;
+                var m = Regex.Match(key, @"^drive\.([A-Z])\.(pct|free)$");
+                if (m.Success)
+                {
+                    string L = m.Groups[1].Value;
+                    Func<JObj, JObj> drive = f => (f.Obj("disk")?.Get("drives") as List<object>)?.OfType<JObj>().FirstOrDefault(x => x.Str("letter") == L);
+                    d = m.Groups[2].Value == "pct"
+                        ? new Def { Label = L + ":", Long = "Disque " + L + ": utilisé", Unit = "%", Min = 0, Max = 100, Warn = 85, Crit = 95, Need = "disk", Get = (f, g) => N(drive(f)?.Get("pct")) }
+                        : new Def { Label = L + ":", Long = "Disque " + L + ": libre", Unit = "Go", Need = "disk", Get = (f, g) => N(drive(f)?.Get("free_gb")) };
+                }
+                else if (Regex.IsMatch(key, "^hw:[0-9a-f]{8}$"))
+                {
+                    // Libellé et unité lus dans la trame (connus dès la première valeur)
+                    d = new Def { Label = "HWiNFO", Long = "Capteur HWiNFO", Unit = "", Need = "hw", Digits = -1, Get = (f, g) => N(f.Obj("hw")?.Obj(key)?.Get("v")) };
+                }
+                if (d != null) Dynamic[key] = d;
+                return d;
+            }
+        }
+
+        public static Def Get(string key) =>
+            key != null && All.TryGetValue(key, out var d) ? d : Dyn(key) ?? new Def { Label = key ?? "?", Long = key ?? "?", Unit = "", Get = (f, g) => null };
+
+        /// <summary>Topics marqueurs à demander (fps, net, disk, sys, hw) pour ces métriques.</summary>
+        public static IEnumerable<string> Needs(IEnumerable<string> keys) =>
+            keys.Select(k => Get(k).Need ?? (k.StartsWith("fps.") ? "fps" : null)).Where(t => t != null).Distinct();
+
+        /// <summary>Libellé/unité d'une lecture HWiNFO, depuis la dernière trame.</summary>
+        public static void LearnHw(JObj frame)
+        {
+            if (!(frame?.Obj("hw") is JObj hw)) return;
+            foreach (var kv in hw)
+            {
+                var d = Dyn(kv.Key);
+                if (d == null || !(kv.Value is JObj r)) continue;
+                d.Unit = r.Str("unit") ?? "";
+                d.Label = r.Str("label") ?? d.Label;
+                string sn = r.Str("sensor");
+                d.Long = r.Str("label") + (string.IsNullOrEmpty(sn) ? "" : " (" + sn + ")");
+            }
+        }
 
         public static JObj GpuOf(JObj frame, string gpuId)
         {
@@ -48,7 +116,9 @@ namespace PulseDeck.NativeDeck
 
         public static double? Value(JObj frame, string key, string gpuId)
         {
-            if (frame == null || key == null || !All.TryGetValue(key, out var d)) return null;
+            if (frame == null || key == null) return null;
+            var d = All.TryGetValue(key, out var s) ? s : Dyn(key);
+            if (d == null) return null;
             return d.Get(frame, GpuOf(frame, gpuId));
         }
 
@@ -68,7 +138,14 @@ namespace PulseDeck.NativeDeck
         public static string Format(double? v, string key, int? digits = null)
         {
             if (!v.HasValue) return "--";
-            int n = digits ?? (Get(key).Unit == "Go" ? 1 : 0);
+            var d = Get(key);
+            if (d.Duration)
+            {
+                long s = (long)v.Value, dd = s / 86400, hh = s % 86400 / 3600, mm = s % 3600 / 60;
+                return dd > 0 ? dd + " j " + hh + " h" : hh > 0 ? hh + " h " + mm.ToString("00") : mm + " min";
+            }
+            int n = digits ?? d.Digits ?? (d.Unit == "Go" ? 1 : 0);
+            if (n < 0) n = Math.Abs(v.Value) < 10 ? 1 : 0;
             return v.Value.ToString("N" + n, System.Globalization.CultureInfo.GetCultureInfo("fr-FR"));
         }
 

@@ -30,7 +30,7 @@
 
   /** Le topic « fps » ne transporte rien : il signale au PC qu'un écran affiche des FPS
    *  (sinon le module PresentMon, coûteux, reste arrêté). */
-  const withFps = (keys) => (keys.some((k) => String(k).startsWith("fps.")) ? ["sensors", "fps"] : ["sensors"]);
+  const withFps = (keys) => M.topicsFor(keys);
 
   function setState(el, state) {
     el.classList.toggle("state-warn", state === "warn");
@@ -344,5 +344,40 @@
     return { el, topics: [], onData() {} };
   }
 
-  global.Widgets = { gauge, value, card, chart, clock, fps, htop, selfmon, unknown };
+  // ------------------------------------------------------- charge par cœur
+  function cores(w) {
+    const o = w.options || {};
+    const { el, body, subEl } = shell(w, o.label || "Cœurs CPU");
+    const updSub = subtitle(subEl, o, "cpu.load");
+    const grid = h("div.cores");
+    body.appendChild(grid);
+    let bars = [];
+    return {
+      el, topics: ["sensors", "cores"],
+      onData(topic, f) {
+        const loads = (f.cores && f.cores.load) || [];
+        if (bars.length !== loads.length) {
+          grid.replaceChildren();
+          grid.style.setProperty("--n", loads.length);
+          bars = loads.map((_, i) => {
+            const fill = h("i");
+            const cell = h("div.core", { title: `Cœur ${i}` }, h("div.core-bar", null, fill), o.numbers === false ? null : h("span.num", { text: "" }));
+            grid.appendChild(cell);
+            return { cell, fill, num: cell.querySelector(".num") };
+          });
+        }
+        loads.forEach((v, i) => {
+          const b = bars[i];
+          b.fill.style.height = `${Math.max(0, Math.min(100, v))}%`;
+          if (b.num) setText(b.num, String(Math.round(v)));
+          const st = M.state(v, "cpu.load", o);
+          b.cell.classList.toggle("state-warn", st === "warn");
+          b.cell.classList.toggle("state-crit", st === "crit");
+        });
+        updSub(f);
+      },
+    };
+  }
+
+  global.Widgets = { gauge, value, card, chart, clock, fps, htop, selfmon, cores, unknown };
 })(window);
