@@ -1,0 +1,65 @@
+# Crédits et mentions légales
+
+## Auteur
+
+PulseDeck est un projet open-source de **xKayato**, publié sous [licence MIT](LICENSE).
+
+## Transparence sur l'usage de l'IA
+
+Ce logiciel a été **développé avec l'assistance d'une intelligence artificielle** :
+
+| Usage | Outil | Rôle |
+|---|---|---|
+| Conception, code, tests, documentation | **Claude** (Anthropic), via Claude Code | Génération du code sous la direction de l'auteur |
+| Audit de sécurité | **Claude** (sous-agents) et **Gemini** (Google), via Antigravity CLI | Revue de code et tests d'intrusion locaux |
+
+- Les commits produits avec l'IA portent la mention `Co-Authored-By: Claude …` dans l'historique Git.
+- L'auteur humain définit les exigences, valide l'architecture, relit et teste les résultats, et
+  reste responsable du logiciel publié.
+- **PulseDeck ne contient aucune fonctionnalité d'IA.** Il ne génère pas de contenu, n'interagit
+  pas avec un modèle et n'envoie aucune donnée à un service d'IA.
+
+> Le règlement européen sur l'IA (UE 2024/1689, art. 50) impose des obligations de transparence
+> aux *systèmes d'IA* (chatbots, contenus synthétiques…). PulseDeck n'en est pas un. Cette mention
+> est une démarche volontaire de transparence sur la façon dont le code a été produit.
+
+## Polices d'écriture
+
+PulseDeck **n'embarque et ne redistribue aucun fichier de police**. L'interface utilise la pile de
+polices système (`system-ui`) : Segoe UI sur Windows, San Francisco sur iOS, Roboto sur Android.
+Ces polices sont déjà installées sur l'appareil qui affiche le dashboard, sous la licence de son
+système. Aucune police n'est chargée depuis Internet (pas de Google Fonts, pas de CDN).
+
+Si une police est ajoutée un jour, elle devra être sous **SIL Open Font License 1.1** (ou une
+licence équivalente qui autorise la redistribution), embarquée localement, et sa licence sera
+ajoutée dans `web/fonts/` et listée ci-dessous.
+
+## Composants tiers
+
+| Composant | Utilisation | Licence | Distribué avec PulseDeck |
+|---|---|---|---|
+| .NET Framework 4.8 (Microsoft) | Environnement d'exécution | Composant de Windows | Non (inclus dans Windows) |
+| API Windows (DXGI, DXCore, PDH, SMBIOS, Core Audio, SMTC) | Capteurs, média | Composants de Windows | Non |
+| NVIDIA Management Library (`nvml.dll`) | Capteurs GPU NVIDIA | Fournie avec le pilote NVIDIA | Non (chargée à l'exécution si présente) |
+| Lucide Icons | Pack d'icônes (jalon 4) | ISC | Oui, avec sa licence |
+| QRCoder | QR Code d'appairage (jalon 6) | MIT | Oui, avec sa licence |
+| Intel PresentMon | FPS optionnels (jalon 7) | MIT | Non (téléchargé par l'installateur, à la demande) |
+| xUnit | Tests (développement uniquement) | Apache 2.0 | Non |
+
+Les textes de licence des composants redistribués seront fournis dans `THIRD_PARTY_NOTICES.md` dès
+leur intégration.
+
+## Marques
+
+MSI Afterburner, RivaTuner, HWiNFO, NVIDIA, GeForce, AMD, Radeon, Ryzen, Intel, Windows, Riot
+Vanguard, Easy Anti-Cheat et BattlEye sont des marques de leurs propriétaires respectifs. Elles ne
+sont citées que pour décrire la compatibilité. PulseDeck n'est affilié à aucun de ces éditeurs et
+n'est approuvé par aucun d'eux. Les mémoires partagées d'Afterburner et de HWiNFO sont seulement
+**lues** ; aucun de leurs fichiers n'est redistribué.
+
+## Confidentialité (RGPD)
+
+PulseDeck ne collecte aucune donnée personnelle, n'a pas de télémétrie, n'utilise pas de cookie
+tiers et ne contacte aucun serveur externe. Toutes les données restent sur le réseau local, entre
+le PC et l'écran de l'utilisateur. Le seul cookie (`pd_token`) est un cookie technique
+d'authentification, strictement nécessaire, valable sur le réseau local uniquement.

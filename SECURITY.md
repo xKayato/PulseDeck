@@ -1,0 +1,52 @@
+# Politique de sécurité
+
+## Signaler une vulnérabilité
+
+Merci de **ne pas ouvrir d'issue publique** pour une faille. Utilisez le signalement privé de
+GitHub : onglet *Security* → *Report a vulnerability* du dépôt. Indiquez la version, les étapes
+de reproduction et l'impact. Une réponse est visée sous 7 jours.
+
+## Modèle de menace
+
+PulseDeck expose un serveur HTTP/WebSocket **sur le réseau local uniquement**.
+
+| Attaquant | Protection |
+|---|---|
+| Internet | Seules les IP privées sont acceptées (`127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `::1`). Le socket est fermé avant toute lecture. Règle de pare-feu limitée au profil *Privé*. |
+| Appareil du même Wi-Fi sans identifiants | Token aléatoire de 256 bits obligatoire pour le WebSocket et l'API. PIN à 6 chiffres limité à 5 essais / 5 min par IP et 20 au total. |
+| Site web malveillant (CSRF, DNS rebinding) | En-tête `Host` restreint aux IP et noms locaux, `Origin` vérifié sur le WebSocket, cookie `HttpOnly` et `SameSite=Strict`, CSP `default-src 'self'`, `X-Frame-Options: DENY`. |
+| Accès à l'éditeur depuis le réseau | `/editor` et l'API d'édition sont réservés à `127.0.0.1`. |
+| Exécution de code à distance | **Aucune** commande shell n'est exposée. Les actions (jalon 4) passent par une liste blanche fermée. |
+
+## Principes
+
+- **100 % user-mode** : aucun pilote kernel, aucune injection, aucune élévation (`asInvoker`).
+- **Secrets** : générés localement (CSPRNG), stockés dans `%APPDATA%\PulseDeck\config.local.json`,
+  jamais commités et jamais écrits dans les journaux.
+- **Comparaisons** du token et du PIN en temps constant.
+- **Limites** : 16 Ko d'en-têtes, 2 Mo de corps, 16 Ko par message WebSocket, 64 connexions
+  simultanées, délais d'inactivité, profondeur JSON bornée.
+- **Fichiers statiques** servis uniquement depuis `web/`, protégés contre la remontée de dossier.
+- **Dépendances** : aucune dépendance NuGet à l'exécution.
+
+## Limites connues
+
+- Le trafic local est en HTTP clair (pas de TLS). Sur un Wi-Fi partagé ou public, un attaquant qui
+  écoute le réseau peut intercepter le token. **N'utilisez PulseDeck que sur un réseau de
+  confiance.** Le token et le PIN peuvent être régénérés depuis le menu de la barre des tâches
+  (jalon 6).
+- Un logiciel déjà exécuté sur le PC avec les droits de l'utilisateur peut lire le token. C'est
+  hors du modèle de menace : il a de toute façon accès à toute la session.
+
+## Audits
+
+Un audit complet est prévu **après le dernier jalon**, quand toute la surface d'attaque existera
+(macros, éditeur, import de templates, QR Code, installateur, PresentMon) :
+
+- revue de code boîte blanche et pentest dynamique local (sous-agents Claude) ;
+- revue de code défensive indépendante (Gemini, via Antigravity CLI) ;
+- corrections, puis publication du rapport dans `docs/security-audit.md`.
+
+| Date | Version | Méthode | Résultat |
+|---|---|---|---|
+| — | 1.0.0 | Audit complet (voir ci-dessus) | à venir |

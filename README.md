@@ -67,9 +67,22 @@ tests/PulseDeck.Tests/  Tests xUnit
 docs/                   Documentation technique
 ```
 
+## Transparence IA
+
+PulseDeck est **développé avec l'assistance de l'IA** (Claude d'Anthropic, via Claude Code ; audits
+de sécurité avec Claude et Gemini). L'auteur définit, valide et teste le résultat. Le logiciel ne
+contient lui-même **aucune fonctionnalité d'IA**. Détails dans [CREDITS.md](CREDITS.md).
+
+## Confidentialité
+
+Aucune télémétrie, aucune donnée personnelle collectée, aucune connexion à Internet. Tout reste
+entre votre PC et votre écran, sur votre réseau local.
+
 ## Documentation
 
 - [Protocole WebSocket & API](docs/protocol.md)
+- [Politique de sécurité](SECURITY.md)
+- [Crédits, polices, marques et composants tiers](CREDITS.md)
 
 ## Licence
 
