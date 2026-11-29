@@ -45,7 +45,13 @@
       options = Object.assign({}, options, { body: JSON.stringify(options.body) });
     }
     const r = await fetch(path, Object.assign({}, options, { headers, credentials: "same-origin" }));
-    if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
+    if (!r.ok) {
+      let msg = await r.text();
+      try { const j = JSON.parse(msg); msg = j.error || msg; } catch (_) { /* texte brut */ }
+      const err = new Error(msg);
+      err.status = r.status;
+      throw err;
+    }
     const type = r.headers.get("Content-Type") || "";
     return type.includes("json") ? r.json() : r.text();
   }

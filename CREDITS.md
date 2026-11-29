@@ -41,13 +41,14 @@ ajoutée dans `web/fonts/` et listée ci-dessous.
 | .NET Framework 4.8 (Microsoft) | Environnement d'exécution | Composant de Windows | Non (inclus dans Windows) |
 | API Windows (DXGI, DXCore, PDH, SMBIOS, Core Audio, SMTC) | Capteurs, média | Composants de Windows | Non |
 | NVIDIA Management Library (`nvml.dll`) | Capteurs GPU NVIDIA | Fournie avec le pilote NVIDIA | Non (chargée à l'exécution si présente) |
-| Lucide Icons | Pack d'icônes (jalon 4) | ISC | Oui, avec sa licence |
+| Lucide Icons 1.84.0 (228 icônes) | Boutons, interface | ISC (+ MIT Feather pour une partie) | Oui, avec sa licence |
+| Windows Runtime (SMTC, `Microsoft.Windows.SDK.Contracts`) | Contrôle média | Métadonnées de compilation Microsoft | Non (API de Windows) |
 | QRCoder | QR Code d'appairage (jalon 6) | MIT | Oui, avec sa licence |
 | Intel PresentMon | FPS optionnels (jalon 7) | MIT | Non (téléchargé par l'installateur, à la demande) |
 | xUnit | Tests (développement uniquement) | Apache 2.0 | Non |
 
-Les textes de licence des composants redistribués seront fournis dans `THIRD_PARTY_NOTICES.md` dès
-leur intégration.
+Les textes de licence des composants redistribués sont listés dans
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Marques
 

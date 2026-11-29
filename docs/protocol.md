@@ -45,7 +45,8 @@ onglet en arrière-plan) et se reconnecte au retour.
 | `sensors`, `history` | 1 Hz | 2 |
 | `htop` | 0,33 Hz | 2 |
 | `selfmon` | 1 Hz | 2 |
-| `media` | événements SMTC | 4 |
+| `media` | à chaque changement (+ 5 s en lecture) | 4 |
+| `audio` | à chaque changement | 4 |
 | `fps` | 1 Hz | 7 |
 
 ## Contenu des topics
@@ -109,6 +110,10 @@ refermée après 30 s d'inutilité.
 | `GET /api/network` | token + 127.0.0.1 | IP LAN détectées |
 | `GET /api/gpus` | token | GPU détectés, réglage et GPU sélectionné |
 | `GET /api/dashboard[?template=id]` | token | Template actif, thème par défaut, liste des profils |
+| `POST /api/action` `{"template":id,"widget":id}` | token | Déclenche un bouton (action lue dans le template côté PC) |
+| `POST /api/media` `{"cmd":"play_pause"\|"next"\|"prev"\|"seek","delta_s":10}` | token | Contrôle de la lecture (SMTC) |
+| `POST /api/audio` `{"volume":0-100, "mute_toggle":true, "mic_toggle":true}` | token | Volume général, sourdine, micro |
+| `GET /api/media/thumb?v=hash` | token | Pochette du média en cours |
 | `GET /api/templates` · `GET /api/templates/{id}` | token | Profils disponibles / un profil |
 | `GET /api/settings` | token | Configuration (sans secrets) |
 | `POST /api/settings` `{"sensors.gpu":"auto"\|id, "sensors.history_seconds":120\|300\|900}` | token | Réglages (liste blanche) |

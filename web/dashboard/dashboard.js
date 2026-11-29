@@ -61,8 +61,28 @@
     toast(`Thème ${THEME_NAMES[next]}`);
   }
 
+  // Services offerts aux widgets
+  const widgetCtx = {
+    toggleModule: (...a) => toggleModule(...a),
+    toast: (m) => toast(m),
+    templateId: null,
+    setTheme(name) {
+      if (name === "next") { cycleTheme(); return; }
+      if (!THEMES.includes(name)) return;
+      store.set("theme", name);
+      applyTheme(name);
+      toast(`Thème ${THEME_NAMES[name]}`);
+    },
+    switchTemplate(id) {
+      if (!id) return;
+      store.set("template", id);
+      location.href = "/dashboard?template=" + encodeURIComponent(id);
+    },
+  };
+
   // ------------------------------------------------------------- rendu grille
   function render(template) {
+    widgetCtx.templateId = template.id;
     widgets.forEach((w) => w.destroy && w.destroy());
     widgets = [];
     const grid = $("grid");
@@ -73,7 +93,7 @@
     for (const w of template.widgets || []) {
       const factory = window.Widgets[w.type] || window.Widgets.unknown;
       let inst;
-      try { inst = factory(w, { toggleModule }); }
+      try { inst = factory(w, widgetCtx); }
       catch (e) { console.error("widget", w, e); inst = window.Widgets.unknown(w); }
       const x = num(w.x, 0), y = num(w.y, 0), ww = num(w.w, 2), hh = num(w.h, 2);
       inst.el.style.setProperty("--x", x);
@@ -183,6 +203,7 @@
       return;
     }
     window.__template = data.template;
+    await window.Icons.load();
     applyTheme(store.get("theme") || data.theme);
     client = new PulseClient();
     buildTopbar(data);

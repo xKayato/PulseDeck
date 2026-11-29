@@ -50,6 +50,10 @@ namespace PulseDeck.Net
             Get("/api/network", Network);
             Get("/api/gpus", Gpus);
             Get("/api/dashboard", Dashboard);
+            _exact["POST /api/action"] = RunButton;
+            _exact["POST /api/media"] = MediaCommand;
+            Post("/api/audio", AudioCommand);
+            Get("/api/media/thumb", MediaThumb);
             Get("/api/templates", req => { RequireAuth(req); return HttpResponse.JsonBody(new JObj { ["templates"] = _templates.List().Cast<object>().ToList() }); });
             PrefixGet("/api/templates/", TemplateById);
             Get("/api/settings", req => { RequireAuth(req); return HttpResponse.JsonBody(_app.Config.PublicView()); });
@@ -195,7 +199,79 @@ namespace PulseDeck.Net
             return HttpResponse.JsonBody(new JObj { ["ok"] = true, ["name"] = name, ["enabled"] = enabled });
         }
 
-        private readonly TemplateStore _templates = new TemplateStore();
+        private TemplateStore _templates => _app.Templates;
+
+        // -------------------------------------------------------------- actions
+        /// <summary>Bouton : le client désigne un bouton d'un template ; l'action exécutée est celle
+        /// enregistrée dans le template côté PC (jamais une action fournie par le réseau).</summary>
+        private async Task<HttpResponse> RunButton(HttpRequest req)
+        {
+            RequireAuth(req);
+            var body = req.BodyJson();
+            string tid = body.Str("template"), wid = body.Str("widget");
+            var t = _templates.Get(tid) ?? throw new HttpError(404, "template introuvable");
+            var widget = (t.Get("widgets") as List<object>)?.OfType<JObj>()
+                .FirstOrDefault(w => w.Str("id") == wid && w.Str("type") == "button")
+                ?? throw new HttpError(404, "bouton introuvable");
+            var action = widget.Obj("options")?.Obj("action") ?? throw new HttpError(400, "bouton sans action");
+            try
+            {
+                var result = await _app.Actions.RunAsync(action).ConfigureAwait(false);
+                Log.Info($"Bouton {tid}/{wid} : {action.Str("kind")} ({req.RemoteString})");
+                return HttpResponse.JsonBody(result);
+            }
+            catch (ArgumentException ex) { throw new HttpError(400, ex.Message); }
+            catch (InvalidOperationException ex) { return HttpResponse.JsonBody(new JObj { ["ok"] = false, ["error"] = ex.Message }, 409); }
+        }
+
+        /// <summary>Commandes média fixes (lecture/pause, piste, ±10 s).</summary>
+        private async Task<HttpResponse> MediaCommand(HttpRequest req)
+        {
+            RequireAuth(req);
+            var body = req.BodyJson();
+            string cmd = body.Str("cmd");
+            if (cmd != "play_pause" && cmd != "next" && cmd != "prev" && cmd != "seek") throw new HttpError(400, "commande inconnue");
+            double delta = Math.Max(-600, Math.Min(600, body.Num("delta_s", 10)));
+            try
+            {
+                bool ok = await _app.Smtc.CommandAsync(cmd, delta).ConfigureAwait(false);
+                return HttpResponse.JsonBody(new JObj { ["ok"] = ok });
+            }
+            catch (Exception ex) when (!(ex is HttpError))
+            {
+                return HttpResponse.JsonBody(new JObj { ["ok"] = false, ["error"] = ex.Message }, 409);
+            }
+        }
+
+        /// <summary>Volume général (0-100), sourdine, micro.</summary>
+        private HttpResponse AudioCommand(HttpRequest req)
+        {
+            RequireAuth(req);
+            var body = req.BodyJson();
+            try
+            {
+                var result = new JObj { ["ok"] = true };
+                if (body.Get("volume") != null)
+                    Media.CoreAudio.SetMaster((float)(Math.Max(0, Math.Min(100, body.Num("volume"))) / 100.0), null, null);
+                if (body.Bool("mute_toggle")) Media.CoreAudio.ToggleMasterMute();
+                if (body.Bool("mic_toggle")) result["mic_muted"] = Media.CoreAudio.SetMicMute(null);
+                _app.Audio.Invalidate();
+                return HttpResponse.JsonBody(result);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return HttpResponse.JsonBody(new JObj { ["ok"] = false, ["error"] = ex.Message }, 409);
+            }
+        }
+
+        private HttpResponse MediaThumb(HttpRequest req)
+        {
+            RequireAuth(req);
+            var bytes = _app.Smtc.Thumb ?? throw new HttpError(404, "aucune pochette");
+            var resp = HttpResponse.Bytes(bytes, _app.Smtc.ThumbType);
+            resp.Headers["Cache-Control"] = "private, max-age=3600";
+            return resp;
+        }
 
         /// <summary>Template actif + thème par défaut (le téléphone peut surcharger le thème localement).</summary>
         private HttpResponse Dashboard(HttpRequest req)

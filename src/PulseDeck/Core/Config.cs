@@ -41,6 +41,7 @@ namespace PulseDeck.Core
                 ["acpi"] = true,
                 ["processes"] = true,
                 ["media"] = true,
+                ["audio"] = true,
                 ["presentmon"] = false,
                 ["selfmon"] = true,
             },

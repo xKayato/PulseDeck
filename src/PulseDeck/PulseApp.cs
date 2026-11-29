@@ -42,8 +42,19 @@ namespace PulseDeck
             Scheduler.Register(Sensors);
             foreach (var p in Sensors.Providers) Scheduler.RegisterSubModule(Sensors.Name, p);
             Scheduler.Register(new ProcessesCollector(this));
+            Smtc = new Media.Smtc();
+            Scheduler.Register(new MediaCollector(this, Smtc));
+            Audio = new AudioCollector(this);
+            Scheduler.Register(Audio);
             Scheduler.Register(new SelfMonCollector(this));
+            Actions = new Actions.ActionRunner(this);
+            Templates = new TemplateStore();
         }
+
+        public Media.Smtc Smtc { get; }
+        public AudioCollector Audio { get; }
+        public Actions.ActionRunner Actions { get; }
+        public TemplateStore Templates { get; }
 
         public History History { get; }
         public SensorsCollector Sensors { get; }
