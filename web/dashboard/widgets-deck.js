@@ -133,6 +133,8 @@
   const STATEFUL = {
     "audio.mic_toggle": "mic", "audio.mic_mute": "mic", "audio.mic_unmute": "mic", "audio.master_mute": "master",
     "discord.toggle_mute": "discord-mute", "discord.toggle_deafen": "discord-deaf",
+    "obs.stream_toggle": "obs-stream", "obs.record_toggle": "obs-rec", "obs.replay_toggle": "obs-replay",
+    "obs.scene": "obs-scene", "obs.mute_toggle": "obs-mute", "obs.record_pause": "obs-pause",
   };
 
   function button(w, ctx) {
@@ -163,8 +165,21 @@
     });
 
     return {
-      el, topics: stateful ? [stateful.startsWith("discord") ? "discord" : "audio"] : [],
+      el, topics: stateful ? [stateful.startsWith("discord") ? "discord" : stateful.startsWith("obs") ? "obs" : "audio"] : [],
       onData(topic, d) {
+        if (stateful && stateful.startsWith("obs")) {
+          const on = stateful === "obs-stream" ? !!d.streaming
+            : stateful === "obs-rec" ? !!d.recording
+            : stateful === "obs-pause" ? !!d.record_paused
+            : stateful === "obs-replay" ? !!d.replay
+            : stateful === "obs-scene" ? d.scene === action.scene
+            : stateful === "obs-mute" ? !!(d.inputs_muted || {})[action.input] : false;
+          // Live / enregistrement / micro coupé = alerte (rouge) ; scène active = surlignée
+          el.classList.toggle(stateful === "obs-scene" ? "active" : "active-alert", on);
+          el.classList.toggle("disconnected", !d.connected);
+          if (on && o.labelActive) setText(label, o.labelActive); else setText(label, o.label || "");
+          return;
+        }
         if (stateful === "discord-mute" || stateful === "discord-deaf") {
           const on = stateful === "discord-mute" ? !!d.self_mute : !!d.self_deaf;
           el.classList.toggle("active-alert", on);
@@ -239,6 +254,59 @@
           h("span.dc-dot"),
           h("span.dc-name", { text: m.name }),
           m.deafened ? Icons.el("headphones", 14) : m.muted ? Icons.el("mic-off", 14) : null)));
+      },
+    };
+  }
+
+  // ---------------------------------------------------------------------- OBS
+  function fmtObsErr(e) { return String((e && e.message) || e).slice(0, 90); }
+  function obs(w, ctx) {
+    const o = w.options || {};
+    const { el, body } = shell(w, o.label || "OBS");
+    el.classList.add("w-obs");
+    const send = (cmd, extra) => { haptic(); api("/api/obs", { method: "POST", body: Object.assign({ cmd }, extra || {}) }).then((r) => { if (r && r.ok === false) ctx.toast(r.error); }).catch((e) => ctx.toast(fmtObsErr(e))); };
+    const live = h("span.obs-badge.live", { text: "LIVE" });
+    const rec = h("span.obs-badge.rec", { text: "REC" });
+    const scene = h("div.obs-scene", { text: "" });
+    const status = h("div.sub", { text: "" });
+    const scenes = h("div.obs-scenes");
+    const ctl = (icon, label, cmd) => {
+      const b = h("button.media-btn.obs-ctl", { type: "button", title: label, "aria-label": label }, Icons.el(icon, 18), h("span", { text: label }));
+      b.addEventListener("click", () => send(cmd));
+      return b;
+    };
+    const bStream = ctl("radio", "Live", "stream_toggle");
+    const bRec = ctl("circle-dot", "Enreg.", "record_toggle");
+    const bReplay = ctl("clapperboard", "Replay", "replay_save");
+    const controls = h("div.obs-controls", null, bStream, bRec, bReplay);
+    body.append(h("div.obs-head", null, live, rec, scene), status);
+    if (o.showScenes !== false) body.appendChild(scenes);
+    if (o.showControls !== false) body.appendChild(controls);
+    body.style.justifyContent = "flex-start";
+    let sceneKey = "";
+    return {
+      el, topics: ["obs"],
+      onData(topic, d) {
+        live.classList.toggle("on", !!d.streaming);
+        rec.classList.toggle("on", !!d.recording);
+        rec.textContent = d.record_paused ? "PAUSE" : "REC";
+        setText(scene, d.connected ? d.scene || "" : "");
+        setText(status, d.connected ? "" : !d.enabled ? "OBS non configuré (éditeur du PC → OBS)" : d.error || "Connexion à OBS…");
+        bStream.classList.toggle("active-alert", !!d.streaming);
+        bRec.classList.toggle("active-alert", !!d.recording);
+        bReplay.hidden = d.replay == null;
+        const list = d.scenes || [];
+        const key = list.join("\u0001");
+        if (key !== sceneKey) {
+          sceneKey = key;
+          scenes.replaceChildren(...list.map((name) => {
+            const b = h("button.obs-scene-btn", { type: "button", text: name, dataset: { scene: name } });
+            b.addEventListener("click", () => send("scene", { scene: name }));
+            return b;
+          }));
+        }
+        scenes.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b.dataset.scene === d.scene));
+        el.classList.toggle("disconnected", !d.connected);
       },
     };
   }
@@ -320,5 +388,5 @@
     };
   }
 
-  Object.assign(global.Widgets, { media, button, discord, mixer });
+  Object.assign(global.Widgets, { media, button, discord, mixer, obs });
 })(window);

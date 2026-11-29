@@ -19,6 +19,7 @@
     discord: { label: "Discord vocal", icon: "headphones", size: [3, 4] },
     cores: { label: "Cœurs CPU", icon: "cpu", size: [4, 2] },
     mixer: { label: "Mélangeur audio", icon: "sliders-horizontal", size: [4, 3] },
+    obs: { label: "OBS Studio", icon: "radio", size: [4, 3] },
   };
 
   const ACTION_LABELS = {
@@ -40,6 +41,13 @@
     "ui.switch_template": "Changer de profil",
     "macro": "Macro (suite d'actions)",
     "app.launch": "Lancer une application",
+    "obs.scene": "OBS : changer de scène",
+    "obs.stream_toggle": "OBS : démarrer / arrêter le live",
+    "obs.record_toggle": "OBS : démarrer / arrêter l'enregistrement",
+    "obs.record_pause": "OBS : pause de l'enregistrement",
+    "obs.replay_toggle": "OBS : activer / couper le tampon de relecture",
+    "obs.replay_save": "OBS : sauvegarder le replay (clip)",
+    "obs.mute_toggle": "OBS : couper / rétablir une source audio",
   };
   const THEME_LABELS = { dark: "Sombre", light: "Clair", oled: "OLED", neon: "Néon", cyberpunk: "Cyberpunk" };
   const MODIFIERS = ["ctrl", "shift", "alt", "win"];
@@ -215,6 +223,11 @@
           field("Tri", select([["cpu", "CPU %"], ["ram", "RAM"], ["disk", "Disque"]], o.sortBy || "cpu", (v) => { o.sortBy = v; change(); }))));
         root.appendChild(h("p.ed-help.muted", { text: "Rafraîchi toutes les 2,5 s, uniquement quand ce widget est affiché." }));
         break;
+      case "obs":
+        root.appendChild(check("Boutons des scènes", o.showScenes !== false, (v) => { o.showScenes = v; change(); }));
+        root.appendChild(check("Boutons live / enregistrement / replay", o.showControls !== false, (v) => { o.showControls = v; change(); }));
+        root.appendChild(h("p.ed-help.muted", { text: "Configurez la connexion avec le bouton « OBS » en haut de l'éditeur." }));
+        break;
       case "mixer": {
         root.appendChild(check("Choix de la sortie audio (casque, enceintes…)", o.showOutput !== false, (v) => { o.showOutput = v; change(); }));
         root.appendChild(check("Uniquement les applis qui jouent du son", !!o.activeOnly, (v) => { o.activeOnly = v; change(); }));
@@ -352,6 +365,21 @@
         root.appendChild(h("p.ed-help.muted", null, "Liste blanche : lettres et chiffres uniquement avec Ctrl, Alt ou Win. ",
           "F13 à F24 sont idéales : aucun conflit avec les jeux. ",
           "Si un jeu tourne en administrateur, Windows bloque les touches simulées : préférez une action audio/média."));
+        break;
+      }
+      case "obs.scene":
+      case "obs.mute_toggle": {
+        const key = a.kind === "obs.scene" ? "scene" : "input";
+        const st = env.obs ? env.obs() : null;
+        const names = (st && (key === "scene" ? st.scenes : st.inputs)) || [];
+        const listId = "obs-names-" + key;
+        const dl = h("datalist", { id: listId }, names.map((n) => h("option", { value: n })));
+        root.appendChild(field(key === "scene" ? "Scène OBS" : "Source audio OBS", text(a[key], (v) => { a[key] = v || undefined; change(); }, { maxlength: 64, list: listId, placeholder: names[0] || "" })));
+        root.appendChild(dl);
+        const refresh = h("button", { type: "button", text: st && st.connected ? "Actualiser la liste d'OBS" : "Charger la liste depuis OBS" });
+        refresh.addEventListener("click", () => env.loadObs && env.loadObs());
+        root.appendChild(refresh);
+        if (st && !st.connected) root.appendChild(h("p.ed-help.muted", { text: st.enabled ? (st.error || "OBS non connecté") : "Configurez OBS avec le bouton « OBS » en haut." }));
         break;
       }
       case "app.launch": {

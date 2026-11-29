@@ -50,6 +50,8 @@ namespace PulseDeck
             Scheduler.Register(Mixer);
             Discord = new global::PulseDeck.Discord.DiscordRpc(config);
             Scheduler.Register(new DiscordCollector(this, Discord));
+            Obs = new global::PulseDeck.Obs.ObsClient(config);
+            Scheduler.Register(new ObsCollector(this, Obs));
             Scheduler.Register(new SelfMonCollector(this));
             Launchers = new Actions.Launchers(config);
             Actions = new Actions.ActionRunner(this);
@@ -58,6 +60,7 @@ namespace PulseDeck
 
         public Media.Smtc Smtc { get; }
         public global::PulseDeck.Discord.DiscordRpc Discord { get; }
+        public global::PulseDeck.Obs.ObsClient Obs { get; }
         public AudioCollector Audio { get; }
         public MixerCollector Mixer { get; }
         public Actions.ActionRunner Actions { get; }

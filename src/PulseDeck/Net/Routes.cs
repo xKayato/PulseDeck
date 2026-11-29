@@ -84,6 +84,9 @@ namespace PulseDeck.Net
             _exact["POST /api/editor/discord/connect"] = DiscordConnect;
             Post("/api/editor/discord/forget", req => { RequireEditor(req); _app.Discord.Forget(); return HttpResponse.JsonBody(DiscordStatus()); });
             _exact["POST /api/discord"] = DiscordCommand;
+            _exact["POST /api/obs"] = ObsCommand;
+            _exact["GET /api/editor/obs"] = ObsStatus;
+            _exact["POST /api/editor/obs"] = ObsSave;
             Get("/api/editor/qr.svg", EditorQr);
             Post("/api/editor/active", EditorSetActive);
             _prefix.Add(new KeyValuePair<string, Func<HttpRequest, Task<HttpResponse>>>("PUT /api/editor/templates/", r => Task.FromResult(EditorSave(r))));
@@ -477,6 +480,66 @@ namespace PulseDeck.Net
         }
 
         /// <summary>Depuis le widget Discord du téléphone : couper le micro / le casque.</summary>
+        // ------------------------------------------------------------------- OBS
+        private static readonly string[] ObsCommands = { "scene", "stream_toggle", "record_toggle", "record_pause", "replay_toggle", "replay_save", "mute_toggle" };
+
+        /// <summary>Commandes du widget OBS (téléphone authentifié) : liste fermée.</summary>
+        private async Task<HttpResponse> ObsCommand(HttpRequest req)
+        {
+            RequireAuth(req);
+            var body = req.BodyJson();
+            string cmd = body.Str("cmd");
+            if (!ObsCommands.Contains(cmd)) throw new HttpError(400, "commande OBS inconnue");
+            var action = new JObj { ["kind"] = "obs." + cmd };
+            if (body.Str("scene") is string sc) action["scene"] = sc;
+            if (body.Str("input") is string inp) action["input"] = inp;
+            try { return HttpResponse.JsonBody(await _app.Actions.RunAsync(action).ConfigureAwait(false)); }
+            catch (ArgumentException ex) { throw new HttpError(400, ex.Message); }
+            catch (InvalidOperationException ex) { return HttpResponse.JsonBody(new JObj { ["ok"] = false, ["error"] = ex.Message }, 409); }
+        }
+
+        /// <summary>Éditeur : état, scènes et sources audio (tente une connexion si OBS est activé).</summary>
+        private async Task<HttpResponse> ObsStatus(HttpRequest req)
+        {
+            RequireEditor(req);
+            var st = _app.Obs.ToJson();
+            st["port"] = (long)_app.Obs.Port;
+            st["has_password"] = !string.IsNullOrEmpty(_app.Config.GetString("obs.password", ""));
+            if (_app.Obs.Enabled)
+            {
+                try
+                {
+                    await _app.Obs.EnsureConnectedAsync().ConfigureAwait(false);
+                    var fresh = _app.Obs.ToJson();
+                    foreach (var kv in fresh) st[kv.Key] = kv.Value;
+                    st["inputs"] = (await _app.Obs.AudioInputsAsync().ConfigureAwait(false)).Cast<object>().ToList();
+                }
+                catch (InvalidOperationException ex) { st["error"] = ex.Message; st["connected"] = false; }
+            }
+            return HttpResponse.JsonBody(st);
+        }
+
+        private async Task<HttpResponse> ObsSave(HttpRequest req)
+        {
+            RequireEditor(req);
+            var body = req.BodyJson();
+            if (body.Get("port") != null)
+            {
+                double port = body.Num("port");
+                if (port < 1 || port > 65535) throw new HttpError(400, "port invalide");
+                _app.Config.Set("obs.port", (long)port);
+            }
+            if (body.Str("password") is string pw)
+            {
+                if (pw.Length > 200 || pw.Any(char.IsControl)) throw new HttpError(400, "mot de passe invalide");
+                if (pw.Length > 0) _app.Config.Set("obs.password", pw);
+            }
+            if (body.Bool("forget_password")) _app.Config.Set("obs.password", "");
+            if (body.Get("enabled") is bool en) _app.Config.Set("obs.enabled", en);
+            _app.Obs.Disconnect(); // nouvelle configuration : reconnexion
+            return await ObsStatus(req).ConfigureAwait(false);
+        }
+
         private async Task<HttpResponse> DiscordCommand(HttpRequest req)
         {
             RequireAuth(req);

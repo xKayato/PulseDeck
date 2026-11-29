@@ -43,6 +43,7 @@ namespace PulseDeck.Core
                 ["media"] = true,
                 ["audio"] = true,
                 ["mixer"] = true,
+                ["obs"] = true,
                 ["discord"] = true,
                 // Actif par défaut : ne fait rien tant que PresentMon n'est pas installé
                 // et qu'aucun écran n'affiche de FPS

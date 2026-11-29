@@ -164,6 +164,7 @@ namespace PulseDeck.NativeDeck
                     case "chart": topics.Add("sensors"); topics.Add("history"); foreach (var t in DeckMetrics.Needs(keys)) topics.Add(t); break;
                     case "cores": topics.Add("sensors"); topics.Add("cores"); break;
                     case "mixer": topics.Add("mixer"); break;
+                    case "obs": topics.Add("obs"); break;
                     case "fps": topics.Add("sensors"); topics.Add("fps"); break;
                     case "clock": topics.Add("clock"); break;
                     case "htop": topics.Add("htop"); break;
@@ -174,6 +175,7 @@ namespace PulseDeck.NativeDeck
                         var k = o.Obj("action")?.Str("kind") ?? "";
                         if (k.StartsWith("audio.mic") || k == "audio.master_mute") topics.Add("audio");
                         if (k.StartsWith("discord.")) topics.Add("discord");
+                        if (k.StartsWith("obs.")) topics.Add("obs");
                         break;
                 }
             }
@@ -481,6 +483,7 @@ namespace PulseDeck.NativeDeck
                 case "discord": DrawDiscord(g, o, r, k); break;
                 case "cores": DrawCores(g, o, r, k, frame); break;
                 case "mixer": DrawMixer(g, o, r, k); break;
+                case "obs": DrawObs(g, o, r, k); break;
                 default: DrawPanel(g, r, w.Str("type"), null, "", o, k); break;
             }
         }
@@ -933,6 +936,16 @@ namespace PulseDeck.NativeDeck
             if (kind == "audio.master_mute" && _data.TryGetValue("audio", out var a2) && a2.Bool("muted")) { alert = true; icon = "volume-x"; }
             if (kind == "discord.toggle_mute" && _data.TryGetValue("discord", out var d1) && d1.Bool("self_mute")) { alert = true; icon = "mic-off"; label = o.Str("labelActive") ?? label; }
             if (kind == "discord.toggle_deafen" && _data.TryGetValue("discord", out var d2) && d2.Bool("self_deaf")) { alert = true; label = o.Str("labelActive") ?? label; }
+            if (kind.StartsWith("obs.") && _data.TryGetValue("obs", out var ob))
+            {
+                bool on = kind == "obs.stream_toggle" ? ob.Bool("streaming")
+                    : kind == "obs.record_toggle" ? ob.Bool("recording")
+                    : kind == "obs.record_pause" ? ob.Bool("record_paused")
+                    : kind == "obs.replay_toggle" ? ob.Bool("replay")
+                    : kind == "obs.mute_toggle" ? ob.Obj("inputs_muted")?.Bool(action.Str("input") ?? "") == true
+                    : kind == "obs.scene" && ob.Str("scene") == action.Str("scene");
+                if (on) { alert = kind != "obs.scene"; label = o.Str("labelActive") ?? label; }
+            }
             Color accent = Accent(o);
             bool pressed = _pressed == w.Str("id");
             var rr = pressed ? RectangleF.Inflate(r, -r.Width * 0.03f, -r.Height * 0.03f) : r;
@@ -945,6 +958,51 @@ namespace PulseDeck.NativeDeck
                 DrawText(g, label, f, _theme.Text, new RectangleF(rr.X + 4, rr.Y + (rr.Height + isz - f.Height) / 2 + 6, rr.Width - 8, f.Height + 2), StringAlignment.Center);
             }
             _hits.Add(new KeyValuePair<RectangleF, Action<PointF>>(r, _ => RunAction(action, w.Str("id"))));
+        }
+
+        /// <summary>OBS natif : scène courante, LIVE/REC, une case par scène (clic = changer de scène).</summary>
+        private void DrawObs(Graphics g, JObj o, RectangleF r, float k)
+        {
+            _data.TryGetValue("obs", out var d);
+            bool live = d != null && d.Bool("streaming"), rec = d != null && d.Bool("recording");
+            var c = DrawPanel(g, r, o.Str("label") ?? "OBS", null, live || rec ? "crit" : "", o, k);
+            using (var fb = F(10 * k, FontStyle.Bold))
+            using (var f = F(12 * k))
+            {
+                if (d == null || !d.Bool("connected"))
+                {
+                    string msg = d == null || !d.Bool("enabled") ? "OBS non configuré (éditeur → OBS)" : d.Str("error") ?? "Connexion à OBS…";
+                    DrawText(g, msg, f, _theme.Muted, c);
+                    return;
+                }
+                float x = c.X;
+                foreach (var (txt, on) in new[] { ("LIVE", live), (d.Bool("record_paused") ? "PAUSE" : "REC", rec) })
+                {
+                    var sz = g.MeasureString(txt, fb);
+                    var badge = new RectangleF(x, c.Y, sz.Width + 6 * k, fb.Height + 2 * k);
+                    using (var b = new SolidBrush(on ? _theme.Crit : _theme.Track)) g.FillRectangle(b, badge);
+                    DrawText(g, txt, fb, on ? Color.White : _theme.Muted, badge, StringAlignment.Center, StringAlignment.Center);
+                    x = badge.Right + 6 * k;
+                }
+                DrawText(g, d.Str("scene") ?? "", f, _theme.Text, new RectangleF(x, c.Y, c.Right - x, fb.Height + 2 * k), StringAlignment.Near, StringAlignment.Center);
+                if (o.Get("showScenes") is bool ss && !ss) return;
+                var scenes = (d.Get("scenes") as List<object>)?.OfType<string>().ToList() ?? new List<string>();
+                if (scenes.Count == 0) return;
+                float top = c.Y + fb.Height + 8 * k, gap = 6 * k;
+                int cols = Math.Max(1, (int)(c.Width / (110 * k)));
+                int rows = (int)Math.Ceiling(scenes.Count / (double)cols);
+                float cw = (c.Width - gap * (cols - 1)) / cols, ch = Math.Min(38 * k, (c.Bottom - top - gap * (rows - 1)) / Math.Max(1, rows));
+                if (ch < f.Height) return;
+                for (int i = 0; i < scenes.Count; i++)
+                {
+                    string name = scenes[i];
+                    var cell = new RectangleF(c.X + (i % cols) * (cw + gap), top + (i / cols) * (ch + gap), cw, ch);
+                    bool active = name == d.Str("scene");
+                    using (var b = new SolidBrush(active ? DeckTheme.Mix(_theme.Surface, Accent(o), 0.3f) : _theme.Track)) g.FillRectangle(b, cell);
+                    DrawText(g, name, f, _theme.Text, RectangleF.Inflate(cell, -4, 0), StringAlignment.Center, StringAlignment.Center);
+                    _hits.Add(new KeyValuePair<RectangleF, Action<PointF>>(cell, _ => RunAction(new JObj { ["kind"] = "obs.scene", ["scene"] = name }, null)));
+                }
+            }
         }
 
         private void DrawDiscord(Graphics g, JObj o, RectangleF r, float k)

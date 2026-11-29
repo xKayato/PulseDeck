@@ -23,6 +23,8 @@ namespace PulseDeck.Actions
             "discord.toggle_mute", "discord.toggle_deafen",
             "ui.switch_template", "ui.switch_theme",
             "app.launch",
+            "obs.scene", "obs.stream_toggle", "obs.record_toggle", "obs.record_pause",
+            "obs.replay_toggle", "obs.replay_save", "obs.mute_toggle",
             "macro",
         };
 
@@ -58,6 +60,12 @@ namespace PulseDeck.Actions
                 case "app.launch":
                     if (!Launchers.IsValidId(action.Str("launcher"))) throw new ArgumentException("application à lancer invalide");
                     break;
+                case "obs.scene":
+                    if (!ObsName(action.Str("scene"))) throw new ArgumentException("scène OBS invalide");
+                    break;
+                case "obs.mute_toggle":
+                    if (!ObsName(action.Str("input"))) throw new ArgumentException("source audio OBS invalide");
+                    break;
             }
         }
 
@@ -87,6 +95,8 @@ namespace PulseDeck.Actions
             }
             if (total > MacroMaxTotalMs) throw new ArgumentException($"macro : {MacroMaxTotalMs / 1000} s de pauses au total maximum");
         }
+
+        private static bool ObsName(string s) => !string.IsNullOrWhiteSpace(s) && s.Length <= 64 && !s.Any(char.IsControl);
 
         private static IEnumerable<string> Strings(object v) =>
             v is List<object> l ? l.OfType<string>() : v is string s ? s.Split('+') : Enumerable.Empty<string>();
@@ -153,6 +163,9 @@ namespace PulseDeck.Actions
                     break;
                 case "app.launch":
                     result["launched"] = _app.Launchers.Launch(action.Str("launcher"));
+                    break;
+                default:
+                    if (kind.StartsWith("obs.")) result["obs"] = await _app.Obs.CommandAsync(kind, action).ConfigureAwait(false);
                     break;
             }
             _app.Audio.Invalidate();

@@ -20,7 +20,8 @@
     <span id="tpl-badge" class="ed-badge" hidden></span>
     <span class="ed-spacer"></span>
     <button id="btn-phone" type="button" title="Afficher le QR Code pour connecter un téléphone">📱 Connecter un téléphone</button>
-    <button id="btn-discord" type="button" title="Statut vocal et boutons Discord">Discord</button>
+    <button id="btn-obs" type="button" title="Contrôler OBS Studio">OBS</button>
+        <button id="btn-discord" type="button" title="Statut vocal et boutons Discord">Discord</button>
     <button id="btn-new" type="button">Nouveau</button>
     <button id="btn-dup" type="button">Dupliquer</button>
     <button id="btn-import" type="button">Importer</button>
@@ -105,6 +106,31 @@
         <button id="dc-forget" type="button">Oublier</button>
         <span class="ed-spacer"></span>
         <button id="dc-close" type="button">Fermer</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="obs" class="ed-modal" hidden>
+    <div class="card ed-modal-card ed-discord">
+      <h2 style="margin:0 0 6px">OBS Studio : scènes, live, enregistrement</h2>
+      <ol class="ed-help">
+        <li>Dans OBS : <strong>Outils → Paramètres du serveur WebSocket</strong>, cochez <em>Activer le serveur WebSocket</em>.</li>
+        <li>Notez le port (4455 par défaut) et, si l'authentification est activée, le mot de passe (<em>Afficher les informations de connexion</em>).</li>
+        <li>Renseignez-les ci-dessous puis <strong>Enregistrer</strong>.</li>
+      </ol>
+      <label class="ed-field check"><input id="obs-enabled" type="checkbox"> Activer le contrôle d'OBS</label>
+      <div class="ed-row2">
+        <label class="ed-field">Port<input id="obs-port" type="number" min="1" max="65535" value="4455"></label>
+        <label class="ed-field">Mot de passe<input id="obs-password" type="password" maxlength="200" autocomplete="off" placeholder="(aucun)"></label>
+      </div>
+      <p id="obs-status" class="ed-help" role="status"></p>
+      <p class="muted ed-help">Connexion uniquement à OBS sur ce PC (127.0.0.1). Le mot de passe reste dans
+        %APPDATA%\PulseDeck et n'est jamais envoyé aux téléphones.</p>
+      <div class="ed-props-actions">
+        <button id="obs-save" type="button" class="primary">Enregistrer</button>
+        <button id="obs-forget" type="button">Oublier le mot de passe</button>
+        <span class="ed-spacer"></span>
+        <button id="obs-close" type="button">Fermer</button>
       </div>
     </div>
   </div>

@@ -197,6 +197,8 @@
       costOf: (x) => costText(modulesFor(x.type, x.options)),
       extraMetrics,
       openLaunchers,
+      obs: () => state.obs,
+      loadObs: async () => { await loadObs(); renderProps(); },
       hwError: state.hwError,
       onDelete: () => removeSelected(),
       onDuplicate: () => duplicateSelected(),
@@ -225,6 +227,7 @@
       case "htop": return { count: 8, sortBy: "cpu" };
       case "cores": return { numbers: true };
       case "mixer": return { showOutput: true, activeOnly: false };
+      case "obs": return { showScenes: true, showControls: true };
       case "button": return { label: "Micro", icon: "mic", action: { kind: "audio.mic_toggle" } };
       default: return {};
     }
@@ -342,6 +345,44 @@
     try { showDiscordStatus(await api("/api/editor/discord/forget", { method: "POST", body: {} })); } catch (e) { toast(e.message); }
   });
   $("btn-discord").addEventListener("click", openDiscord);
+
+  // -------------------------------------------------------------------- OBS
+  state.obs = null;
+  function showObsStatus(s) {
+    state.obs = s;
+    const el = $("obs-status");
+    el.className = "ed-help" + (s.enabled && !s.connected ? " err" : "");
+    el.textContent = !s.enabled ? "Désactivé"
+      : s.connected ? `Connecté — scène « ${s.scene || "?"} », ${(s.scenes || []).length} scène(s)` + (s.inputs ? `, ${s.inputs.length} source(s) audio` : "")
+      : s.error || "Non connecté";
+  }
+  async function loadObs() {
+    try { showObsStatus(await api("/api/editor/obs")); } catch (e) { toast(e.message); }
+    return state.obs;
+  }
+  async function openObs() {
+    $("obs-status").textContent = "Connexion à OBS…";
+    $("obs").hidden = false;
+    const s = await loadObs();
+    if (!s) return;
+    $("obs-enabled").checked = !!s.enabled;
+    $("obs-port").value = s.port || 4455;
+    $("obs-password").value = "";
+    $("obs-password").placeholder = s.has_password ? "(enregistré — laisser vide pour le garder)" : "(aucun)";
+  }
+  $("btn-obs").addEventListener("click", openObs);
+  $("obs-close").addEventListener("click", () => { $("obs").hidden = true; renderProps(); });
+  $("obs-save").addEventListener("click", async () => {
+    $("obs-status").className = "ed-help";
+    $("obs-status").textContent = "Connexion à OBS…";
+    try {
+      showObsStatus(await api("/api/editor/obs", { method: "POST", body: { enabled: $("obs-enabled").checked, port: Number($("obs-port").value), password: $("obs-password").value } }));
+      $("obs-password").value = "";
+    } catch (e) { toast(e.message); }
+  });
+  $("obs-forget").addEventListener("click", async () => {
+    try { showObsStatus(await api("/api/editor/obs", { method: "POST", body: { forget_password: true } })); } catch (e) { toast(e.message); }
+  });
 
   // ------------------------------------------------------- applis lançables
   let startMenu = [], launcherDone = null;
@@ -580,6 +621,7 @@
       case "card": return ["sensors"];
       case "cores": return ["sensors", "system"];
       case "mixer": return ["mixer"];
+      case "obs": return ["obs"];
       case "fps": return ["sensors", "presentmon"];
       case "htop": return ["processes"];
       case "media": return ["media", "audio"];

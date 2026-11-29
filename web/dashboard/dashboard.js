@@ -9,7 +9,7 @@
   const THEMES = ["dark", "light", "oled", "neon", "cyberpunk"];
   const THEME_NAMES = { dark: "Sombre", light: "Clair", oled: "OLED", neon: "Néon", cyberpunk: "Cyberpunk" };
   const STATE_LABELS = { idle: "En veille", connecting: "Connexion…", open: "Connecté", closed: "Déconnecté" };
-  const ROUTED_TOPICS = ["sensors", "history", "clock", "htop", "selfmon", "media", "audio", "fps", "discord", "mixer"];
+  const ROUTED_TOPICS = ["sensors", "history", "clock", "htop", "selfmon", "media", "audio", "fps", "discord", "mixer", "obs"];
   const MAX_GRID = 48; // grilles jusqu'à 48 × 48 cases (grands écrans)
   const store = {
     get(k) { try { return localStorage.getItem("pulsedeck." + k); } catch (_) { return null; } },

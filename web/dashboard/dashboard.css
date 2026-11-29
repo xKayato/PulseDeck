@@ -343,3 +343,17 @@ body.chrome-hidden .grid { padding-top: 8px; }
 .mixer-row.idle .mixer-name { color: var(--muted); }
 .mixer-row.muted .media-vol { opacity: .4; }
 .mixer-row.muted .media-btn { color: var(--crit); }
+
+/* ---------------------------------------------------------------------- OBS */
+.obs-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.obs-badge { font-size: 10px; font-weight: 700; letter-spacing: .08em; padding: 2px 6px; border-radius: 4px; background: var(--track); color: var(--muted); }
+.obs-badge.on { background: var(--crit); color: #fff; }
+.obs-scene { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.obs-scenes { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; margin: 6px 0; align-content: start; }
+.obs-scene-btn { padding: 8px 6px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.obs-scene-btn.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 22%, var(--surface)); }
+.obs-controls { display: flex; gap: 6px; justify-content: center; }
+.obs-ctl { width: auto; padding: 0 10px; gap: 4px; display: inline-flex; align-items: center; font-size: 12px; border-radius: 999px; }
+.obs-ctl.active-alert { background: var(--crit); color: #fff; }
+.w.disconnected { opacity: .55; }
+.w-button.active { box-shadow: inset 0 0 0 2px var(--accent); }
