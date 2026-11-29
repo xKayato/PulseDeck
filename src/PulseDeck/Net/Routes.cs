@@ -270,6 +270,7 @@ namespace PulseDeck.Net
             string cmd = body.Str("cmd");
             if (cmd != "play_pause" && cmd != "next" && cmd != "prev" && cmd != "seek") throw new HttpError(400, "commande inconnue");
             double delta = Math.Max(-600, Math.Min(600, body.Num("delta_s", 10)));
+            if (SafeMode.On) return HttpResponse.JsonBody(new JObj { ["ok"] = true, ["dry_run"] = true });
             try
             {
                 bool ok = await _app.Smtc.CommandAsync(cmd, delta).ConfigureAwait(false);
@@ -289,6 +290,12 @@ namespace PulseDeck.Net
         {
             RequireAuth(req);
             var body = req.BodyJson();
+            if (SafeMode.On)
+            {
+                if (body.Str("app") is string a0 && !AppName.IsMatch(a0)) throw new HttpError(400, "application invalide");
+                if (body.Str("output") is string o0 && o0.Length > 200) throw new HttpError(400, "sortie invalide");
+                return HttpResponse.JsonBody(new JObj { ["ok"] = true, ["dry_run"] = true });
+            }
             try
             {
                 var result = new JObj { ["ok"] = true };
@@ -368,6 +375,7 @@ namespace PulseDeck.Net
         private async Task<HttpResponse> LaunchersBrowse(HttpRequest req)
         {
             RequireEditor(req);
+            if (SafeMode.On) return HttpResponse.JsonBody(new JObj { ["path"] = null, ["dry_run"] = true });
             if (System.Threading.Interlocked.Exchange(ref _browsing, 1) == 1) throw new HttpError(409, "une fenêtre de sélection est déjà ouverte");
             try
             {
@@ -467,6 +475,7 @@ namespace PulseDeck.Net
         private async Task<HttpResponse> DiscordConnect(HttpRequest req)
         {
             RequireEditor(req);
+            if (SafeMode.On) throw new HttpError(409, "mode test : autorisation Discord désactivée");
             try
             {
                 await _app.Discord.AuthorizeInteractiveAsync().ConfigureAwait(false);

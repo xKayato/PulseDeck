@@ -106,6 +106,12 @@ namespace PulseDeck.Actions
             Validate(action);
             string kind = action.Str("kind");
             var result = new JObj { ["ok"] = true, ["kind"] = kind };
+            if (SafeMode.On && !kind.StartsWith("ui."))
+            {
+                Log.Info($"[mode test] action validée sans effet : {kind}");
+                result["dry_run"] = true;
+                return result;
+            }
             switch (kind)
             {
                 case "macro":

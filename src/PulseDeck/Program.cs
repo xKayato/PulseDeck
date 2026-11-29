@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -53,6 +53,7 @@ namespace PulseDeck
         {
             bool console = args.Contains("--console");
             bool debug = args.Contains("--debug");
+            SafeMode.On = args.Contains("--safe-actions");
             if (console && !AttachConsole(-1)) AllocConsole();
             Log.Init(Paths.LogFile, debug ? LogLevel.Debug : LogLevel.Info, console);
 
@@ -70,6 +71,7 @@ namespace PulseDeck
                     return 1;
                 }
 
+                if (SafeMode.On) Log.Warn("Mode test (--safe-actions) : aucune action n'aura d'effet sur le PC");
                 AppDomain.CurrentDomain.UnhandledException += (s, e) => Log.Error("Exception non gérée", e.ExceptionObject as Exception);
                 System.Threading.Tasks.TaskScheduler.UnobservedTaskException += (s, e) =>
                 {
