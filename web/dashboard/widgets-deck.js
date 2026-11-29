@@ -76,7 +76,10 @@
       const playing = state.status === "playing";
       const pos = Math.min(state.duration_s || Infinity, base + (playing ? (performance.now() - baseAt) / 1000 : 0));
       setText(cur, fmtTime(pos));
-      const frac = state.duration_s > 0 ? pos / state.duration_s : 0;
+      const known = state.duration_s > 0;
+      bar.classList.toggle("unknown", !known && playing);
+      bar.title = known ? "" : "Durée non fournie par l'application";
+      const frac = known ? pos / state.duration_s : 0;
       fill.style.width = `${Math.max(0, Math.min(1, frac)) * 100}%`;
       bar.setAttribute("aria-valuenow", Math.round(frac * 100));
     }
@@ -100,6 +103,7 @@
           img.hidden = true;
           setText(cur, "--:--"); setText(dur, "--:--");
           fill.style.width = "0%";
+          bar.classList.remove("unknown");
           clearInterval(timer); timer = null;
           return;
         }

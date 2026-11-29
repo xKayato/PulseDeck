@@ -236,6 +236,11 @@ body.chrome-hidden .grid { padding-top: 8px; }
 .media-time { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; font-size: 11px; color: var(--muted); margin-top: 6px; }
 .media-bar { height: 4px; border-radius: 2px; background: var(--track); overflow: hidden; }
 .media-bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .5s linear; }
+/* Durée inconnue (Firefox, Zen…) : barre animée, le temps écoulé reste affiché */
+.media-bar.unknown i { width: 30% !important; opacity: .55; transition: none; animation: media-indet 1.8s ease-in-out infinite; }
+.media-bar.unknown.paused i { animation-play-state: paused; }
+@keyframes media-indet { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+@media (prefers-reduced-motion: reduce) { .media-bar.unknown i { animation: none; width: 100% !important; opacity: .25; } }
 .media-controls { display: flex; justify-content: center; align-items: center; gap: clamp(4px, 2vmin, 16px); margin: 6px 0 2px; }
 .media-btn {
   display: inline-flex; align-items: center; justify-content: center; padding: 0;

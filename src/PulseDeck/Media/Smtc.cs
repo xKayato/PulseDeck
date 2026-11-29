@@ -114,6 +114,8 @@ namespace PulseDeck.Media
             if (tl != null)
             {
                 double duration = (tl.EndTime - tl.StartTime).TotalSeconds;
+                // Firefox et dérivés (Zen…) laissent EndTime à 0 mais renseignent la plage de recherche.
+                if (duration <= 0) duration = (tl.MaxSeekTime - tl.MinSeekTime).TotalSeconds;
                 double pos = (tl.Position - tl.StartTime).TotalSeconds;
                 // Certaines applis ne rafraîchissent la position qu'à chaque changement : extrapolation.
                 if (snap.Status == "playing" && tl.LastUpdatedTime.Year > 2000)
