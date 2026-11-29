@@ -63,6 +63,34 @@
   }
   function setOpt(o, key, v) { if (v === undefined || v === "" || v === null) delete o[key]; else o[key] = v; }
 
+  /** Couleur facultative : vide = couleur du thème. */
+  function colorField(label, o, key, change) {
+    const pick = h("input", { type: "color", value: o[key] || "#4f8cff" });
+    const txt = h("input", { value: o[key] || "", placeholder: "thème", maxlength: 7 });
+    pick.addEventListener("input", () => { txt.value = pick.value; o[key] = pick.value; change(); });
+    txt.addEventListener("change", () => {
+      const v = txt.value.trim();
+      if (/^#[0-9a-fA-F]{6}$/.test(v)) { o[key] = v; pick.value = v; } else { delete o[key]; txt.value = ""; }
+      change();
+    });
+    return field(label, h("div.ed-color", null, pick, txt));
+  }
+
+  /** Sous-titre : composant mesuré (auto), masqué, ou texte libre. */
+  function subtitleField(o, change) {
+    const mode = !o.subtitle || o.subtitle === "auto" ? "auto" : o.subtitle === "none" ? "none" : "text";
+    const custom = h("input", { value: mode === "text" ? o.subtitle : "", maxlength: 40, placeholder: "ex. Ma RTX", hidden: mode !== "text" });
+    custom.addEventListener("change", () => { setOpt(o, "subtitle", custom.value.trim() || undefined); change(); });
+    const sel = select([["auto", "Composant mesuré (auto)"], ["none", "Aucun"], ["text", "Texte personnalisé"]], mode, (v) => {
+      if (v === "auto") delete o.subtitle;
+      else if (v === "none") o.subtitle = "none";
+      else { custom.hidden = false; custom.focus(); return; }
+      custom.hidden = true;
+      change();
+    });
+    return field("Sous-titre", h("div", { style: { display: "grid", gap: "4px" } }, sel, custom));
+  }
+
   function metricOptions(filter) {
     return Object.entries(M.METRICS).filter(([k]) => !filter || filter(k)).map(([k, d]) => [k, `${d.long} (${k})`]);
   }
@@ -99,6 +127,10 @@
 
     root.appendChild(h("h3", { text: "Affichage" }));
     if (w.type !== "button") root.appendChild(field("Titre", text(o.label, (v) => { setOpt(o, "label", v); change(); }, { maxlength: 40, placeholder: "Titre par défaut" })));
+    if (["gauge", "value", "card", "chart", "fps"].includes(w.type)) root.appendChild(subtitleField(o, change));
+    root.appendChild(h("div.ed-row2", null,
+      w.type === "button" ? h("span") : colorField("Couleur d'accent", o, "color", change),
+      colorField("Fond", o, "background", change)));
 
     const gpuSelect = () => field("GPU", select([["", "GPU sélectionné (réglages)"]].concat((env.meta.gpus || []).map((x) => [x.id, x.name + (x.integrated ? " (intégré)" : "")])),
       o.gpu || "", (v) => { setOpt(o, "gpu", v); change(); }));

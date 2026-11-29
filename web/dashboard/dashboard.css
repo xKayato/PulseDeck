@@ -93,6 +93,28 @@ body.chrome-hidden .grid { padding-top: 8px; }
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.w-sub {
+  flex: none;
+  font-size: 11px;
+  color: color-mix(in srgb, var(--accent) 55%, var(--muted));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 1px;
+}
+
+/* Grilles denses (grand écran, beaucoup de cases) : marges et textes plus compacts */
+.grid.dense { gap: 5px; }
+.grid.dense .w { padding: 6px 8px; }
+.grid.dense .w-title { font-size: 10px; }
+
+/* Changement de profil par glissement */
+.grid.slide-left { animation: slide-in-left .28s ease-out; }
+.grid.slide-right { animation: slide-in-right .28s ease-out; }
+@keyframes slide-in-left { from { opacity: .3; transform: translateX(40px); } to { opacity: 1; transform: none; } }
+@keyframes slide-in-right { from { opacity: .3; transform: translateX(-40px); } to { opacity: 1; transform: none; } }
+.grid { touch-action: pan-y; }
+
 .w-body { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; }
 .num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
 .unit { font-size: .55em; color: var(--muted); margin-left: 2px; font-weight: 500; }

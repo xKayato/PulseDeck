@@ -8,10 +8,14 @@
 
   function shell(w, title) {
     const titleEl = h("div.w-title", { text: title || "" });
+    const subEl = h("div.w-sub", { hidden: true });
     const body = h("div.w-body");
-    const el = h("section.w", { "aria-label": title || w.type }, titleEl, body);
-    return { el, body, titleEl };
+    const el = h("section.w", { "aria-label": title || w.type }, titleEl, subEl, body);
+    return { el, body, titleEl, subEl };
   }
+
+  /** Sous-titre « composant mesuré » (option subtitle : auto / none / texte libre). */
+  const subtitle = (subEl, o, key) => global.WidgetStyle.subtitle(subEl, o, key);
 
   /** Le topic « fps » ne transporte rien : il signale au PC qu'un écran affiche des FPS
    *  (sinon le module PresentMon, coûteux, reste arrêté). */
@@ -29,7 +33,8 @@
     const key = o.metric || "cpu.load";
     const d = M.def(key);
     const min = o.min ?? d.min ?? 0, max = o.max ?? d.max ?? 100;
-    const { el, body } = shell(w, o.label || d.label);
+    const { el, body, subEl } = shell(w, o.label || d.label);
+    const updSub = subtitle(subEl, o, key);
     const track = s("circle", { class: "track", cx: 60, cy: 60, r: R, fill: "none", "stroke-width": 9, "stroke-linecap": "round",
       "stroke-dasharray": `${C * ARC} ${C}`, transform: "rotate(135 60 60)" });
     const bar = s("circle", { class: "bar", cx: 60, cy: 60, r: R, fill: "none", "stroke-width": 9, "stroke-linecap": "round",
@@ -46,6 +51,7 @@
         const frac = v === null ? 0 : Math.max(0, Math.min(1, (v - min) / (max - min || 1)));
         bar.setAttribute("stroke-dasharray", `${C * ARC * frac} ${C}`);
         setState(el, M.state(v, key, o));
+        updSub(f);
       },
     };
   }
@@ -55,7 +61,8 @@
     const o = w.options || {};
     const key = o.metric || "cpu.load";
     const d = M.def(key);
-    const { el, body } = shell(w, o.label || d.long);
+    const { el, body, subEl } = shell(w, o.label || d.long);
+    const updSub = subtitle(subEl, o, key);
     const num = h("span.num.alert-value", { text: "--" });
     body.appendChild(h("div.big", null, num, h("span.unit", { text: o.unit || d.unit || "" })));
     return {
@@ -64,6 +71,7 @@
         const v = M.value(f, key, o.gpu);
         setText(num, M.format(v, key, o.digits));
         setState(el, M.state(v, key, o));
+        updSub(f);
       },
     };
   }
@@ -92,6 +100,10 @@
     const { el, body } = shell(w, o.label || titles[kind]);
     const name = h("div.card-name", { text: "" });
     const rows = h("div.rows");
+    if (o.subtitle === "none") name.hidden = true;
+    else if (o.subtitle && o.subtitle !== "auto") { name.textContent = o.subtitle; }
+    const customName = !!(o.subtitle && o.subtitle !== "auto");
+    const setName = (t) => { if (!customName) setText(name, t); };
     body.appendChild(name);
     body.appendChild(rows);
     const R = {};
@@ -105,7 +117,7 @@
       onData(topic, f) {
         if (kind === "cpu" && f.cpu) {
           const c = f.cpu;
-          setText(name, c.name ? `${c.name} · ${c.cores}C/${c.threads}T` : "");
+          setName(c.name ? `${c.name} · ${c.cores}C/${c.threads}T` : "");
           R.load.set(fmt(c.load, "%"), c.load / 100, M.state(c.load, "cpu.load", o));
           R.temp.set(fmt(c.temp, "°C"), c.temp / 100, M.state(c.temp, "cpu.temp", o));
           R.clock.set(fmt(c.clock_mhz, "MHz"), null);
@@ -113,8 +125,8 @@
           setState(el, worst([M.state(c.temp, "cpu.temp", o), M.state(c.load, "cpu.load", o)]));
         } else if (kind === "gpu") {
           const g = M.gpuOf(f, o.gpu);
-          if (!g) { setText(name, "Aucun GPU détecté"); return; }
-          setText(name, g.name + (g.integrated ? " · intégré" : ""));
+          if (!g) { setName("Aucun GPU détecté"); return; }
+          setName(g.name + (g.integrated ? " · intégré" : ""));
           R.load.set(fmt(g.load, "%"), g.load / 100, M.state(g.load, "gpu.load", o));
           R.temp.set(fmt(g.temp, "°C"), g.temp / 100, M.state(g.temp, "gpu.temp", o));
           const vt = g.vram_total_mb, vu = g.vram_used_mb;
@@ -128,7 +140,7 @@
           R.pct.set(fmt(r.pct, "%"), r.pct / 100, M.state(r.pct, "ram.pct", o));
           R.used.set(r.used_gb === null ? "--" : `${r.used_gb.toFixed(1)}/${r.total_gb.toFixed(0)} Go`, r.total_gb ? r.used_gb / r.total_gb : null);
           R.speed.set(fmt(r.speed_mts, "MT/s"), null);
-          setText(name, r.speed_mts ? `${Math.round(r.total_gb)} Go @ ${r.speed_mts} MT/s` : "");
+          setName(r.speed_mts ? `${Math.round(r.total_gb)} Go @ ${r.speed_mts} MT/s` : "");
           setState(el, M.state(r.pct, "ram.pct", o));
         }
       },
@@ -142,7 +154,10 @@
   function chart(w) {
     const o = w.options || {};
     const keys = (o.metrics && o.metrics.length ? o.metrics : ["cpu.load", "gpu.load"]).slice(0, 4);
-    const { el, body } = shell(w, o.label || "Historique");
+    const { el, body, subEl } = shell(w, o.label || "Historique");
+    // Sous-titre : composant de la 1re courbe si toutes concernent le même (ex. CPU), sinon rien en auto
+    const sameFamily = keys.every((k) => k.split(".")[0] === keys[0].split(".")[0]);
+    const updSub = subtitle(subEl, o, sameFamily ? keys[0] : null);
     const canvas = h("canvas", { role: "img", "aria-label": o.label || "Historique" });
     const legendValues = {};
     const legend = h("div.legend", null, keys.map((k, i) => {
@@ -175,10 +190,14 @@
           setText(legendValues[k], vals[k] === null ? "--" : `${M.format(vals[k], k)}${M.def(k).unit === "%" ? "%" : ""}`);
         }
         lc.push(vals);
+        updSub(d);
       },
       onTheme(colors) {
-        lc.setColors(colors);
-        legend.querySelectorAll("i").forEach((i) => { i.style.background = colors[i.dataset.c]; });
+        // La couleur d'accent propre au widget (option « color ») remplace la 1re couleur du thème
+        const own = el.isConnected ? getComputedStyle(el).getPropertyValue("--c1").trim() : "";
+        const merged = Object.assign({}, colors, own ? { c1: own } : {});
+        lc.setColors(merged);
+        legend.querySelectorAll("i").forEach((i) => { i.style.background = merged[i.dataset.c]; });
       },
       destroy() { lc.destroy(); },
     };
@@ -207,7 +226,8 @@
   // --------------------------------------------------------------------- FPS
   function fps(w) {
     const o = w.options || {};
-    const { el, body } = shell(w, o.label || "FPS");
+    const { el, body, subEl } = shell(w, o.label || "FPS");
+    const updSub = subtitle(subEl, o, "fps.avg");
     const main = h("span.num", { text: "--" });
     const low = h("b", { text: "--" });
     const src = h("div.sub", { text: "" });
@@ -222,7 +242,8 @@
         const p = f.fps || {};
         setText(main, p.avg == null ? "--" : Math.round(p.avg));
         setText(low, p.low1 == null ? "--" : Math.round(p.low1));
-        setText(src, p.src ? (p.app ? `${p.app.replace(/\.exe$/i, "")} · ${p.src}` : `via ${p.src}`) : "module FPS inactif");
+        setText(src, p.src ? `via ${p.src}` : "module FPS inactif");
+        updSub(f);
       },
     };
   }

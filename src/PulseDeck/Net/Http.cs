@@ -160,6 +160,8 @@ namespace PulseDeck.Net
             [".ico"] = "image/x-icon",
             [".woff2"] = "font/woff2",
             [".txt"] = "text/plain; charset=utf-8",
+            [".webm"] = "video/webm",
+            [".mp4"] = "video/mp4",
         };
 
         /// <summary>Résout un chemin relatif sous root, ou null s'il sort du dossier.</summary>

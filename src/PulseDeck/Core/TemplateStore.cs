@@ -16,7 +16,7 @@ namespace PulseDeck.Core
         public const int MaxBytes = 256 * 1024;
         public const int MaxWidgets = 64;
         public const int MaxUserTemplates = 100;
-        public const int MaxGrid = 24;
+        public const int MaxGrid = 48;
 
         public static readonly string[] WidgetTypes = { "gauge", "value", "card", "chart", "clock", "fps", "htop", "selfmon", "media", "button" };
         public static readonly string[] Themes = { "dark", "light", "oled", "neon", "cyberpunk" };
@@ -191,6 +191,12 @@ namespace PulseDeck.Core
 
             Str("label", 40);
             Str("gpu", 64);
+            Str("subtitle", 40);          // "auto" | "none" | texte libre
+            foreach (var key in new[] { "color", "background" })
+            {
+                var c = o.Str(key);
+                if (c != null && ColorPattern.IsMatch(c)) r[key] = c;
+            }
             if (o.Obj("thresholds") is JObj th)
             {
                 var tr = new JObj();
@@ -218,8 +224,6 @@ namespace PulseDeck.Core
                     Str("labelActive", 40);
                     var icon = o.Str("icon");
                     if (icon != null && IconPattern.IsMatch(icon)) r["icon"] = icon;
-                    var color = o.Str("color");
-                    if (color != null && ColorPattern.IsMatch(color)) r["color"] = color;
                     if (o.Obj("action") is JObj a)
                     {
                         try { ActionRunner.Validate(a); }

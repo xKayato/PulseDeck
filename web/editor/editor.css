@@ -91,8 +91,13 @@ kbd { font-family: var(--font-num); font-size: 11px; padding: 1px 5px; border: 1
 .ed-error { color: var(--crit); font-size: 12px; min-height: 1.2em; }
 
 /* ------------------------------------------------------------ appairage */
-.ed-pairing { width: min(420px, 92vw); text-align: center; align-items: center; gap: 6px; }
-.ed-pairing img { width: 260px; height: 260px; border-radius: 12px; background: #fff; margin: 6px auto; image-rendering: pixelated; }
+.ed-pairing { width: min(460px, 94vw); max-height: 94vh; overflow: auto; text-align: center; align-items: center; gap: 6px; }
+/* Le QR doit rester entier et net quelle que soit la taille de la fenêtre */
+.ed-pairing img {
+  width: min(300px, 46vh, 80vw); height: auto; aspect-ratio: 1;
+  border-radius: 12px; background: #fff; padding: 6px; margin: 6px auto; display: block;
+  image-rendering: pixelated; image-rendering: crisp-edges;
+}
 .ed-pin { font-size: 22px; letter-spacing: .12em; color: var(--accent); }
 .ed-warn { color: var(--warn); border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--border)); border-radius: 10px; padding: 8px 10px; font-size: 12px; line-height: 1.45; margin: 4px 0; }
 

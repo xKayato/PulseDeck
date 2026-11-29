@@ -1,7 +1,8 @@
 /* PulseDeck — empêcher l'écran du téléphone de se mettre en veille.
  * 1) Screen Wake Lock API native (contextes sécurisés : HTTPS ou localhost).
- * 2) Repli en HTTP sur le réseau local : une vidéo muette générée localement (canvas.captureStream),
- *    lue en boucle, qui maintient l'écran allumé sur la plupart des navigateurs mobiles.
+ * 2) Repli en HTTP sur le réseau local : lecture en boucle d'une vidéo muette minuscule
+ *    (/static/media/keepawake.webm|mp4, générée pour PulseDeck). Fonctionne sur Firefox Android,
+ *    Chrome Android et Safari iOS, qui n'autorisent pas l'API native en HTTP.
  * Doit être activé par un geste de l'utilisateur (règle des navigateurs). */
 (function (global) {
   "use strict";
@@ -11,12 +12,13 @@
       this.onChange = onChange || (() => {});
       this.sentinel = null;
       this.video = null;
-      this.timer = null;
       this.wanted = false;
       this.mode = "off"; // off | native | video
       document.addEventListener("visibilitychange", () => {
-        // Le verrou natif est libéré quand la page est masquée : on le reprend au retour.
-        if (!document.hidden && this.wanted && this.mode !== "video") this.enable();
+        if (document.hidden || !this.wanted) return;
+        // Au retour : le verrou natif a été libéré et la vidéo mise en pause par le navigateur
+        if (this.mode === "video" && this.video) this.video.play().catch(() => {});
+        else this.enable();
       });
     }
 
@@ -28,45 +30,58 @@
         try {
           this.sentinel = await navigator.wakeLock.request("screen");
           this.sentinel.addEventListener("release", () => {
-            if (this.mode === "native") { this.mode = "off"; this.onChange(this.mode); }
+            if (this.mode === "native") this.setMode("off");
           });
           this.setMode("native");
           return this.mode;
         } catch (_) { /* refusé (batterie faible…) : repli vidéo */ }
       }
-      this.startVideo();
+      await this.startVideo();
       return this.mode;
     }
 
-    startVideo() {
-      if (this.video) { this.video.play().catch(() => {}); this.setMode("video"); return; }
-      const canvas = document.createElement("canvas");
-      canvas.width = canvas.height = 2;
-      const ctx = canvas.getContext("2d");
-      if (typeof canvas.captureStream !== "function") { this.setMode("off"); return; }
-      let flip = false;
-      const paint = () => { ctx.fillStyle = flip ? "#000" : "#010101"; ctx.fillRect(0, 0, 2, 2); flip = !flip; };
-      paint();
-      const video = document.createElement("video");
-      video.muted = true;
-      video.playsInline = true;
-      video.setAttribute("playsinline", "");
-      video.setAttribute("aria-hidden", "true");
-      Object.assign(video.style, { position: "fixed", width: "1px", height: "1px", opacity: "0.01", pointerEvents: "none", bottom: "0", right: "0" });
-      video.srcObject = canvas.captureStream(1);
-      document.body.appendChild(video);
-      this.video = video;
-      this.timer = setInterval(paint, 1000);
-      video.play().then(() => this.setMode("video")).catch(() => this.setMode("off"));
+    async startVideo() {
+      if (!this.video) {
+        const v = document.createElement("video");
+        v.muted = true;
+        v.defaultMuted = true;
+        v.loop = true;
+        v.playsInline = true;
+        v.setAttribute("muted", "");
+        v.setAttribute("playsinline", "");
+        v.setAttribute("webkit-playsinline", "");
+        v.setAttribute("aria-hidden", "true");
+        v.setAttribute("tabindex", "-1");
+        // Visible (sinon certains navigateurs suspendent la lecture) mais imperceptible
+        Object.assign(v.style, {
+          position: "fixed", width: "2px", height: "2px", opacity: "0.01",
+          pointerEvents: "none", bottom: "0", right: "0", zIndex: "-1",
+        });
+        for (const [src, type] of [["/static/media/keepawake.webm", "video/webm"], ["/static/media/keepawake.mp4", "video/mp4"]]) {
+          const s = document.createElement("source");
+          s.src = src;
+          s.type = type;
+          v.appendChild(s);
+        }
+        // Boucle assurée même si l'attribut loop est ignoré (fichiers sans durée déclarée)
+        v.addEventListener("ended", () => { v.currentTime = 0; v.play().catch(() => {}); });
+        v.addEventListener("timeupdate", () => { if (v.duration && v.currentTime > v.duration - 0.3) v.currentTime = 0; });
+        document.body.appendChild(v);
+        this.video = v;
+      }
+      try {
+        await this.video.play();
+        this.setMode("video");
+      } catch (_) {
+        this.setMode("off");
+      }
     }
 
     async disable() {
       this.wanted = false;
       if (this.sentinel) { try { await this.sentinel.release(); } catch (_) {} this.sentinel = null; }
       if (this.video) {
-        clearInterval(this.timer);
         this.video.pause();
-        this.video.srcObject = null;
         this.video.remove();
         this.video = null;
       }

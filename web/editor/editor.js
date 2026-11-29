@@ -86,6 +86,7 @@
       try { inst = factory(w, ctx); } catch (e) { console.error(e); inst = window.Widgets.unknown(w); }
       const hit = h("div.ed-hit", { title: `${Props.TYPE_INFO[w.type]?.label || w.type} · glisser pour déplacer` });
       const handle = h("div.ed-resize", { title: "Redimensionner" });
+      window.WidgetStyle.apply(inst.el, w.options || {});
       const item = h("div.ed-item", { dataset: { id: w.id } }, inst.el, hit, handle);
       place(item, w);
       item.classList.toggle("selected", w.id === state.selected);

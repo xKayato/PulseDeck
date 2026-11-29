@@ -1,4 +1,5 @@
-/* PulseDeck — contrôleur du dashboard : authentification, template, thèmes, widgets, WebSocket. */
+/* PulseDeck — contrôleur du dashboard : authentification, profils, thèmes, widgets, WebSocket.
+ * Le changement de profil se fait SANS recharger la page : plein écran et orientation sont conservés. */
 (function () {
   "use strict";
   const { PulseClient, checkSession, loginWithPin, api } = window.PulseDeck;
@@ -8,6 +9,8 @@
   const THEMES = ["dark", "light", "oled", "neon", "cyberpunk"];
   const THEME_NAMES = { dark: "Sombre", light: "Clair", oled: "OLED", neon: "Néon", cyberpunk: "Cyberpunk" };
   const STATE_LABELS = { idle: "En veille", connecting: "Connexion…", open: "Connecté", closed: "Déconnecté" };
+  const ROUTED_TOPICS = ["sensors", "history", "clock", "htop", "selfmon", "media", "audio", "fps", "discord"];
+  const MAX_GRID = 48; // grilles jusqu'à 48 × 48 cases (grands écrans)
   const store = {
     get(k) { try { return localStorage.getItem("pulsedeck." + k); } catch (_) { return null; } },
     set(k, v) { try { localStorage.setItem("pulsedeck." + k, v); } catch (_) {} },
@@ -26,6 +29,11 @@
   let client = null;
   let widgets = [];
   let wake = null;
+  let templates = [];
+  let current = null;
+  let profileSelect = null;
+  let switching = false;
+  const lastData = {};
 
   // ---------------------------------------------------------------- toasts
   let toastTimer = null;
@@ -73,23 +81,21 @@
       applyTheme(name);
       toast(`Thème ${THEME_NAMES[name]}`);
     },
-    switchTemplate(id) {
-      if (!id) return;
-      store.set("template", id);
-      location.href = "/dashboard?template=" + encodeURIComponent(id);
-    },
+    switchTemplate(id) { if (id) switchTo(id); },
   };
 
   // ------------------------------------------------------------- rendu grille
-  function render(template) {
+  function render(template, direction) {
     widgetCtx.templateId = template.id;
     widgets.forEach((w) => w.destroy && w.destroy());
     widgets = [];
     const grid = $("grid");
     grid.replaceChildren();
     const g = template.grid || {};
-    grid.style.setProperty("--cols", Math.max(1, Math.min(24, g.columns || 12)));
-    grid.style.setProperty("--rows", Math.max(1, Math.min(24, g.rows || 6)));
+    grid.style.setProperty("--cols", Math.max(1, Math.min(MAX_GRID, g.columns || 12)));
+    grid.style.setProperty("--rows", Math.max(1, Math.min(MAX_GRID, g.rows || 6)));
+    grid.classList.toggle("dense", (g.columns || 12) > 16 || (g.rows || 6) > 9);
+    const colors = themeColors();
     for (const w of template.widgets || []) {
       const factory = window.Widgets[w.type] || window.Widgets.unknown;
       let inst;
@@ -100,21 +106,41 @@
       inst.el.style.setProperty("--y", y);
       inst.el.style.setProperty("--w", ww);
       inst.el.style.setProperty("--h", hh);
-      // portrait : largeur 2 ou 4 colonnes, hauteur réduite
-      inst.el.style.setProperty("--pw", ww >= 3 ? 4 : 2);
-      inst.el.style.setProperty("--ph", Math.max(1, Math.round(hh * 2 / 3)));
+      // portrait : largeur 2 ou 4 colonnes (proportionnelle à la grille), hauteur réduite
+      const cols = g.columns || 12;
+      inst.el.style.setProperty("--pw", ww / cols >= 0.25 ? 4 : 2);
+      inst.el.style.setProperty("--ph", Math.max(1, Math.round(hh * 4 / (g.rows || 6))));
+      window.WidgetStyle.apply(inst.el, w.options || {});
       grid.appendChild(inst.el);
       widgets.push(inst);
+      if (inst.onTheme) safe(() => inst.onTheme(colors));
+      // dernières données connues : affichage immédiat, sans attendre le prochain envoi
+      for (const t of inst.topics || []) if (lastData[t] && t !== "history") safe(() => inst.onData(t, lastData[t]));
     }
     applyTheme(document.documentElement.dataset.theme);
+    if (direction) {
+      grid.classList.remove("slide-left", "slide-right");
+      void grid.offsetWidth; // relance l'animation
+      grid.classList.add(direction > 0 ? "slide-left" : "slide-right");
+    }
   }
 
+  function safe(fn) { try { fn(); } catch (e) { console.error(e); } }
   function num(v, d) { return Number.isFinite(v) ? Math.max(0, Math.round(v)) : d; }
 
   function topicsNeeded() {
-    const set = new Set();
+    const set = new Set(["templates"]);
     widgets.forEach((w) => (w.topics || []).forEach((t) => set.add(t)));
-    return [...set];
+    return set;
+  }
+
+  /** Abonnements = union des topics des widgets affichés (les autres collecteurs dorment). */
+  function syncSubscriptions() {
+    const wanted = topicsNeeded();
+    const removed = [...client.topics].filter((t) => !wanted.has(t) || t === "history");
+    if (removed.length) client.unsubscribe(removed);
+    const added = [...wanted].filter((t) => !client.topics.has(t));
+    if (added.length) client.subscribe(added); // « history » renvoie l'historique complet aux nouvelles courbes
   }
 
   async function toggleModule(name, enabled, input) {
@@ -127,21 +153,86 @@
     }
   }
 
+  // --------------------------------------------------------------- profils
+  async function fetchTemplate(id) {
+    return api("/api/dashboard" + (id ? `?template=${encodeURIComponent(id)}` : ""));
+  }
+
+  /** Change de profil en place (aucun rechargement : plein écran et paysage conservés). */
+  async function switchTo(id, direction = 0, force = false) {
+    if (switching || (!force && current && id === current.id)) return;
+    switching = true;
+    try {
+      const data = await fetchTemplate(id);
+      templates = data.templates || templates;
+      current = data.template;
+      window.__template = current;
+      store.set("template", current.id);
+      try { history.replaceState(null, "", "/dashboard?template=" + encodeURIComponent(current.id)); } catch (_) {}
+      render(current, direction);
+      syncSubscriptions();
+      fillProfileSelect();
+      if (direction) toast(current.name || current.id);
+    } catch (e) {
+      toast("Profil indisponible");
+    } finally {
+      switching = false;
+    }
+  }
+
+  function step(delta) {
+    if (templates.length < 2 || !current) return;
+    const i = Math.max(0, templates.findIndex((t) => t.id === current.id));
+    const next = templates[(i + delta + templates.length) % templates.length];
+    switchTo(next.id, delta);
+  }
+
+  /** Glisser horizontalement pour changer de profil (ignore curseurs, listes défilantes, boutons). */
+  function bindSwipe() {
+    const grid = $("grid");
+    let sx = 0, sy = 0, st = 0, tracking = false;
+    grid.addEventListener("touchstart", (e) => {
+      if (e.touches.length !== 1) { tracking = false; return; }
+      const t = e.target;
+      tracking = !(t.closest && t.closest("input, select, .scroll, .media-bar"));
+      sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now();
+    }, { passive: true });
+    grid.addEventListener("touchend", (e) => {
+      if (!tracking) return;
+      tracking = false;
+      const t = e.changedTouches[0];
+      const dx = t.clientX - sx, dy = t.clientY - sy;
+      if (Date.now() - st > 700 || Math.abs(dx) < 70 || Math.abs(dx) < 2 * Math.abs(dy)) return;
+      step(dx < 0 ? 1 : -1); // glisser vers la gauche = profil suivant
+    }, { passive: true });
+    // Clavier (écran PC) : flèches gauche/droite
+    document.addEventListener("keydown", (e) => {
+      if (/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) return;
+      if (e.key === "ArrowRight") step(1);
+      if (e.key === "ArrowLeft") step(-1);
+    });
+  }
+
+  function fillProfileSelect() {
+    if (!profileSelect) return;
+    profileSelect.replaceChildren(...templates.map((t) => h("option", { value: t.id, text: t.name, selected: current && t.id === current.id })));
+  }
+
   // ---------------------------------------------------------------- barre
-  function buildTopbar(data) {
+  function buildTopbar() {
     const bar = $("topbar");
     const dot = h("span.status-dot");
     const state = h("span", { text: "…" });
-    const select = h("select", { "aria-label": "Profil de dashboard", style: { padding: "2px 6px", fontSize: "12px", borderRadius: "6px" } });
-    for (const t of data.templates || []) select.appendChild(h("option", { value: t.id, text: t.name, selected: t.id === data.template.id }));
-    select.addEventListener("change", () => { store.set("template", select.value); location.reload(); });
+    profileSelect = h("select", { "aria-label": "Profil de dashboard", style: { padding: "2px 6px", fontSize: "12px", borderRadius: "6px" } });
+    fillProfileSelect();
+    profileSelect.addEventListener("change", () => switchTo(profileSelect.value));
 
     const btn = (ico, label, fn) => h("button.icon-btn", { type: "button", title: label, "aria-label": label, onclick: fn }, icon(ICONS[ico]));
     const wakeBtn = btn("wake", "Empêcher la mise en veille de l'écran", toggleWake);
     const fsBtn = btn("full", "Plein écran", toggleFullscreen);
     if (!document.fullscreenEnabled && !document.webkitFullscreenEnabled) fsBtn.hidden = true;
 
-    bar.replaceChildren(dot, h("span.title", { text: "PulseDeck" }), state, h("span.spacer"), select,
+    bar.replaceChildren(dot, h("span.title", { text: "PulseDeck" }), state, h("span.spacer"), profileSelect,
       btn("theme", "Changer de thème", cycleTheme), wakeBtn, fsBtn,
       btn("hide", "Masquer la barre (toucher deux fois l'écran pour la revoir)", () => document.body.classList.add("chrome-hidden")),
       btn("info", "À propos et crédits", () => { $("about").hidden = false; }));
@@ -203,39 +294,40 @@
     document.body.classList.add("dash");
     const wanted = new URLSearchParams(location.search).get("template") || store.get("template");
     let data;
-    try {
-      data = await api("/api/dashboard" + (wanted ? `?template=${encodeURIComponent(wanted)}` : ""));
-    } catch (e) {
-      showLogin();
-      return;
-    }
-    window.__template = data.template;
+    try { data = await fetchTemplate(wanted); }
+    catch (e) { showLogin(); return; }
+    templates = data.templates || [];
+    current = data.template;
+    window.__template = current;
     await window.Icons.load();
     applyTheme(store.get("theme") || data.theme);
     client = new PulseClient();
-    buildTopbar(data);
-    render(data.template);
+    buildTopbar();
+    render(current);
     $("app").hidden = false;
 
-    // Routage des données vers les widgets abonnés
-    const topics = topicsNeeded();
-    for (const t of topics) {
+    // Routage des données vers les widgets affichés
+    for (const t of ROUTED_TOPICS) {
       client.on(t, (d, topic) => {
+        if (topic !== "history") lastData[topic] = d;
         for (const w of widgets) {
-          if (!w.topics.includes(topic)) continue;
-          try { w.onData(topic, d); } catch (e) { console.error(e); }
+          if (!(w.topics || []).includes(topic)) continue;
+          safe(() => w.onData(topic, d));
         }
       });
     }
-    // Profil modifié depuis l'éditeur du PC : rechargement automatique
+    // Profil modifié depuis l'éditeur du PC : rafraîchi en place
     client.on("templates", (d) => {
-      if (d && d.changed === data.template.id) {
+      if (d && current && d.changed === current.id) {
         toast("Profil mis à jour depuis le PC");
-        setTimeout(() => location.reload(), 600);
+        switchTo(current.id, 0, true);
+      } else if (d) {
+        fetchTemplate(current.id).then((x) => { templates = x.templates || templates; fillProfileSelect(); }).catch(() => {});
       }
     });
-    client.subscribe(topics.concat("templates"));
+    syncSubscriptions();
     client.connect();
+    bindSwipe();
   }
 
   function showLogin() {

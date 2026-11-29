@@ -81,7 +81,7 @@
 
       this.series.forEach((s, idx) => {
         const offset = this.window - s.data.length;
-        const color = this.colors[s.color] || s.color;
+        const color = this.colors[s.color] || (/^(#|rgb|hsl)/.test(s.color) ? s.color : "#888888");
         ctx.strokeStyle = color;
         ctx.lineWidth = 2 * dpr;
         ctx.lineJoin = "round";

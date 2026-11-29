@@ -22,7 +22,13 @@ namespace PulseDeck
             if (console && !AttachConsole(-1)) AllocConsole();
             Log.Init(Paths.LogFile, debug ? LogLevel.Debug : LogLevel.Info, console);
 
-            using (var mutex = new Mutex(true, @"Local\PulseDeck_SingleInstance", out bool first))
+            // --port N : instance de développement/test à côté de l'instance normale
+            int portOverride = 0;
+            int pi = Array.IndexOf(args, "--port");
+            if (pi >= 0 && pi + 1 < args.Length) int.TryParse(args[pi + 1], out portOverride);
+            string mutexName = @"Local\PulseDeck_SingleInstance" + (portOverride > 0 ? "_" + portOverride : "");
+
+            using (var mutex = new Mutex(true, mutexName, out bool first))
             {
                 if (!first)
                 {
@@ -43,7 +49,9 @@ namespace PulseDeck
                 PulseApp app;
                 try
                 {
-                    app = new PulseApp(new Config());
+                    var config = new Config();
+                    if (portOverride >= 1024 && portOverride <= 65535) config.Set("server.port", (long)portOverride, persist: false);
+                    app = new PulseApp(config);
                     app.Start();
                 }
                 catch (Exception ex)
