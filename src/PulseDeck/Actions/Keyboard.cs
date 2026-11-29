@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -19,6 +19,15 @@ namespace PulseDeck.Actions
 
         private static readonly Dictionary<string, Key> Keys = BuildKeys();
 
+        /// <summary>Raccourcis système refusés même s'ils sont composés de touches autorisées : boîte
+        /// « Exécuter », menu Win+X, Ctrl+Alt+Suppr, gestionnaire des tâches, fermeture de fenêtre,
+        /// suppression définitive, exécution en administrateur. (Modificateurs triés, touche en dernier.)</summary>
+        private static readonly HashSet<string> Blocked = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "win+r", "shift+win+r", "win+x", "alt+ctrl+delete", "ctrl+shift+esc", "alt+f4", "shift+delete",
+            "ctrl+shift+enter", "alt+ctrl+shift+enter", "shift+win+enter",
+        };
+
         private static Dictionary<string, Key> BuildKeys()
         {
             var k = new Dictionary<string, Key>(StringComparer.OrdinalIgnoreCase);
@@ -36,7 +45,7 @@ namespace PulseDeck.Actions
             Add("esc", 0x1B);
             Add("up", 0x26, ext: true); Add("down", 0x28, ext: true); Add("left", 0x25, ext: true); Add("right", 0x27, ext: true);
             Add("home", 0x24, ext: true); Add("end", 0x23, ext: true); Add("pageup", 0x21, ext: true); Add("pagedown", 0x22, ext: true);
-            Add("insert", 0x2D, ext: true); Add("delete", 0x2E, ext: true); Add("printscreen", 0x2C, ext: true); Add("pause", 0x13);
+            Add("insert", 0x2D, ext: true); Add("delete", 0x2E, ext: true, needsMod: true); Add("printscreen", 0x2C, ext: true); Add("pause", 0x13);
             Add("scrolllock", 0x91);
             // Multimédia
             Add("media_play_pause", 0xB3, ext: true); Add("media_next", 0xB0, ext: true); Add("media_prev", 0xB1, ext: true);
@@ -58,6 +67,9 @@ namespace PulseDeck.Actions
             var main = list.Where(n => !Keys[n].Modifier).ToList();
             if (main.Count > 1) throw new ArgumentException("une seule touche principale par raccourci");
             bool strongModifier = list.Any(n => n == "ctrl" || n == "alt" || n == "win");
+            string combo = string.Join("+", list.Where(n => Keys[n].Modifier).OrderBy(n => n, StringComparer.Ordinal).Concat(main));
+            if (Blocked.Contains(combo))
+                throw new ArgumentException($"raccourci système non autorisé : {combo} (exécution, fermeture, suppression ou sécurité de Windows)");
             if (main.Count == 1 && Keys[main[0]].NeedsModifier && !strongModifier)
                 throw new ArgumentException($"« {main[0]} » doit être combinée avec Ctrl, Alt ou Win");
             // modificateurs d'abord, touche principale en dernier

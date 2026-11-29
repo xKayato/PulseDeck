@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Net;
@@ -14,7 +14,6 @@ namespace PulseDeck.Net
         public const string CookieName = "pd_token";
         public const int CookieMaxAge = 365 * 24 * 3600;
 
-        private static readonly string[] LocalHostSuffixes = { ".local", ".lan", ".home", ".home.arpa", ".localdomain" };
 
         // ------------------------------------------------------------------- IP
         public static IPAddress Normalize(IPAddress ip)
@@ -70,10 +69,27 @@ namespace PulseDeck.Net
             }
             if (name.Length == 0) return false;
             if (IPAddress.TryParse(name, out _)) return true;
-            if (name == "localhost" || name.EndsWith(".localhost")) return true;
-            if (name.IndexOf('.') < 0) return IsHostLabel(name); // nom NetBIOS / mDNS court
-            foreach (var suffix in LocalHostSuffixes) if (name.EndsWith(suffix)) return true;
+            if (name == "localhost") return true;
+            // Seul le nom de CE PC est accepté (NetBIOS ou mDNS), jamais un nom quelconque (DNS rebinding)
+            string machine = Environment.MachineName.ToLowerInvariant();
+            if (name == machine || name == machine + ".local") return true;
             return false;
+        }
+
+        /// <summary>Éditeur : connexion ET en-tête Host doivent désigner ce PC en boucle locale
+        /// (un nom résolu vers 127.0.0.1 par DNS rebinding est refusé).</summary>
+        public static bool IsLoopbackHostHeader(string host)
+        {
+            if (string.IsNullOrWhiteSpace(host)) return false;
+            string name = host.Trim().ToLowerInvariant();
+            if (name.StartsWith("[::1]")) name = name.Substring(5);
+            else if (name.StartsWith("127.0.0.1")) name = name.Substring(9);
+            else if (name.StartsWith("localhost")) name = name.Substring(9);
+            else return false;
+            if (name.Length == 0) return true;
+            if (name[0] != ':' || name.Length > 6) return false;
+            for (int i = 1; i < name.Length; i++) if (name[i] < '0' || name[i] > '9') return false;
+            return name.Length > 1;
         }
 
         private static bool IsHostLabel(string s)

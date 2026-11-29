@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -14,9 +14,9 @@ namespace PulseDeck.Actions
     public sealed class Launchers
     {
         public const int MaxLaunchers = 64;
-        private static readonly Regex IdPattern = new Regex("^[a-z0-9-]{1,40}$", RegexOptions.CultureInvariant);
+        private static readonly Regex IdPattern = new Regex("^[a-z0-9-]{1,40}\\z", RegexOptions.CultureInvariant);
         /// <summary>Fichiers acceptés : programmes, raccourcis et liens (jamais de scripts .bat/.cmd/.ps1/.vbs…).</summary>
-        private static readonly string[] AllowedExtensions = { ".exe", ".lnk", ".url", ".appref-ms" };
+        private static readonly string[] AllowedExtensions = { ".exe", ".lnk", ".url" };
         /// <summary>Adresses acceptées : lanceurs de jeux, sites web, paramètres Windows, quelques applis.</summary>
         private static readonly string[] AllowedSchemes =
         {
@@ -37,25 +37,95 @@ namespace PulseDeck.Actions
         public JObj Get(string id) => List().FirstOrDefault(l => l.Str("id") == id);
 
         /// <summary>Vérifie une cible : fichier/dossier existant d'un type autorisé, ou adresse d'un schéma autorisé.</summary>
-        public static string ValidateTarget(string target)
+        public static string ValidateTarget(string target) => ValidateTarget(target, 0);
+
+        /// <summary>Interpréteurs et outils système capables d'exécuter du code arbitraire : refusés
+        /// directement ET comme cible d'un raccourci (audit : .lnk vers l'invite de commandes).</summary>
+        private static readonly HashSet<string> BlockedPrograms = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "cmd", "powershell", "powershell_ise", "pwsh", "wscript", "cscript", "mshta", "rundll32", "regsvr32",
+            "msiexec", "wmic", "certutil", "bitsadmin", "bash", "wsl", "wslhost", "conhost", "schtasks", "reg", "regedit",
+            "msdt", "installutil", "msbuild", "forfiles", "pcalua", "scriptrunner", "hh", "control", "cmstp", "odbcconf",
+            "msxsl", "regasm", "regsvcs", "runas", "at", "sc", "net", "net1", "taskkill", "format", "diskpart", "bcdedit",
+        };
+
+        private static string ValidateTarget(string target, int depth)
         {
             target = target?.Trim().Trim('"');
             if (string.IsNullOrEmpty(target) || target.Length > 1024) throw new ArgumentException("cible vide ou trop longue");
+            if (target.Any(char.IsControl)) throw new ArgumentException("cible invalide");
             var m = Regex.Match(target, @"^([a-zA-Z][a-zA-Z0-9+.-]{1,30}):");
             if (m.Success && !(m.Groups[1].Value.Length == 1)) // "C:" = lecteur, pas un schéma
             {
                 string scheme = m.Groups[1].Value.ToLowerInvariant();
                 if (!AllowedSchemes.Contains(scheme)) throw new ArgumentException($"adresse « {scheme}: » non autorisée");
-                if (target.IndexOfAny(new[] { '\r', '\n', '"' }) >= 0) throw new ArgumentException("adresse invalide");
+                if (target.IndexOf('"') >= 0) throw new ArgumentException("adresse invalide");
+                // http(s) : vraie adresse web (refuse « http:C:\… »)
+                if ((scheme == "http" || scheme == "https") &&
+                    !(Uri.TryCreate(target, UriKind.Absolute, out var u) && !string.IsNullOrEmpty(u.Host) && !u.IsFile && !u.IsUnc))
+                    throw new ArgumentException("adresse web invalide");
                 return target;
             }
-            if (!Path.IsPathRooted(target) || target.StartsWith(@"\\")) throw new ArgumentException("chemin local complet attendu (pas de partage réseau)");
-            string full = Path.GetFullPath(target);
+            if (!Path.IsPathRooted(target)) throw new ArgumentException("chemin local complet attendu");
+            string full;
+            try { full = Path.GetFullPath(target); }
+            catch (Exception ex) when (ex is ArgumentException || ex is NotSupportedException || ex is PathTooLongException || ex is System.Security.SecurityException)
+            { throw new ArgumentException("chemin invalide"); }
+            // Partages réseau et chemins de périphérique (\\serveur, //serveur, \\?\, \\.\) refusés APRÈS normalisation
+            if (full.StartsWith(@"\\") || full.IndexOf(':', 2) >= 0) throw new ArgumentException("chemin local attendu (pas de partage réseau ni de flux NTFS)");
             if (Directory.Exists(full)) return full;
             if (!File.Exists(full)) throw new ArgumentException("fichier introuvable");
             string ext = Path.GetExtension(full).ToLowerInvariant();
             if (!AllowedExtensions.Contains(ext)) throw new ArgumentException($"type de fichier non autorisé ({ext}) : programme .exe, raccourci .lnk/.url ou dossier");
+            if (ext == ".exe" && BlockedPrograms.Contains(Path.GetFileNameWithoutExtension(full)))
+                throw new ArgumentException("interpréteur de commandes ou outil système non autorisé");
+            // Le CONTENU des raccourcis est vérifié : un .lnk/.url ne doit pas mener à ce qui est refusé en direct
+            if (ext == ".url")
+            {
+                string url = ReadUrlFile(full) ?? throw new ArgumentException("raccourci Internet sans adresse");
+                if (depth > 0) throw new ArgumentException("raccourci imbriqué non autorisé");
+                ValidateTarget(url, depth + 1);
+            }
+            else if (ext == ".lnk")
+            {
+                string linkTarget = ReadShortcutTarget(full);
+                // Raccourcis « annoncés » (MSI, applis Store) : pas de cible fichier lisible → acceptés
+                if (!string.IsNullOrEmpty(linkTarget))
+                {
+                    if (depth > 0) throw new ArgumentException("raccourci imbriqué non autorisé");
+                    string lext = Path.GetExtension(linkTarget).ToLowerInvariant();
+                    if (lext == ".lnk" || lext == ".url") throw new ArgumentException("raccourci vers un raccourci non autorisé");
+                    if (File.Exists(linkTarget) && lext != ".exe") throw new ArgumentException($"le raccourci mène à un fichier non autorisé ({lext})");
+                    if (File.Exists(linkTarget) || Directory.Exists(linkTarget)) ValidateTarget(linkTarget, depth + 1);
+                }
+            }
             return full;
+        }
+
+        /// <summary>Ligne « URL= » d'un fichier .url (format INI).</summary>
+        private static string ReadUrlFile(string path)
+        {
+            foreach (var line in File.ReadLines(path).Take(200))
+                if (line.StartsWith("URL=", StringComparison.OrdinalIgnoreCase)) return line.Substring(4).Trim();
+            return null;
+        }
+
+        /// <summary>Cible d'un .lnk via le composant Windows WScript.Shell (lecture seule).</summary>
+        private static string ReadShortcutTarget(string path)
+        {
+            var type = Type.GetTypeFromProgID("WScript.Shell") ?? throw new ArgumentException("raccourcis illisibles sur ce PC");
+            object shell = Activator.CreateInstance(type), link = null;
+            try
+            {
+                link = type.InvokeMember("CreateShortcut", System.Reflection.BindingFlags.InvokeMethod, null, shell, new object[] { path });
+                return (string)link.GetType().InvokeMember("TargetPath", System.Reflection.BindingFlags.GetProperty, null, link, null);
+            }
+            catch (System.Reflection.TargetInvocationException) { throw new ArgumentException("raccourci illisible"); }
+            finally
+            {
+                if (link != null) System.Runtime.InteropServices.Marshal.ReleaseComObject(link);
+                System.Runtime.InteropServices.Marshal.ReleaseComObject(shell);
+            }
         }
 
         public JObj Add(string name, string target)

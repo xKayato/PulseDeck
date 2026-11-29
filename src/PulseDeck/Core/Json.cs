@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
@@ -262,12 +262,13 @@ namespace PulseDeck.Core
         {
             switch (v)
             {
-                case double d: return d;
+                case double d: return double.IsNaN(d) || double.IsInfinity(d) ? def : d;
                 case long l: return l;
                 case int i: return i;
-                case float f: return f;
+                case float f: return float.IsNaN(f) || float.IsInfinity(f) ? def : f;
                 case bool b: return b ? 1 : 0;
-                case string s when double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var r): return r;
+                case string s when double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var r)
+                                   && !double.IsNaN(r) && !double.IsInfinity(r): return r;
                 default: return def;
             }
         }

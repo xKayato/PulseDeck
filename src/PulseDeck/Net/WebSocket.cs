@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
@@ -135,6 +135,7 @@ namespace PulseDeck.Net
                         bool masked = (header[1] & 0x80) != 0;
                         long len = header[1] & 0x7F;
                         if ((header[0] & 0x70) != 0 || !masked) { await CloseAsync().ConfigureAwait(false); return; } // RSV interdit, client doit masquer
+                        if (opcode >= 0x8 && (!fin || len > 125)) { await CloseAsync().ConfigureAwait(false); return; } // trame de contrôle : non fragmentée, ≤ 125 octets
                         if (len == 126)
                         {
                             var ext = new byte[2];

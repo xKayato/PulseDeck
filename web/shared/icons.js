@@ -19,7 +19,7 @@
 
   function names() { return bundle ? Object.keys(bundle.icons) : []; }
 
-  function tags(name) { return (bundle && bundle.icons[name] && bundle.icons[name].t) || []; }
+  function tags(name) { return (bundle && Object.prototype.hasOwnProperty.call(bundle.icons, name) && bundle.icons[name].t) || []; }
 
   /** <svg> de l'icône (ou un carré vide si inconnue). */
   function el(name, size, strokeWidth) {
@@ -28,7 +28,7 @@
       "stroke-width": strokeWidth || 2, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true",
       class: "lucide",
     });
-    const icon = bundle && bundle.icons[name];
+    const icon = bundle && Object.prototype.hasOwnProperty.call(bundle.icons, name) ? bundle.icons[name] : null;
     if (icon) for (const [tag, attrs] of icon.n) svg.appendChild(s(tag, attrs));
     return svg;
   }

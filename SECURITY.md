@@ -60,13 +60,8 @@ PulseDeck expose un serveur HTTP/WebSocket **sur le réseau local uniquement**.
 
 ## Audits
 
-Un audit complet est prévu **après le dernier jalon**, quand toute la surface d'attaque existera
-(macros, éditeur, import de templates, QR Code, installateur, PresentMon) :
-
-- revue de code boîte blanche et pentest dynamique local (sous-agents Claude) ;
-- revue de code défensive indépendante (Gemini, via Antigravity CLI) ;
-- corrections, puis publication du rapport dans `docs/security-audit.md`.
-
 | Date | Version | Méthode | Résultat |
 |---|---|---|---|
-| — | 1.0.0 | Audit complet (voir ci-dessus) | à venir |
+| 29/11/2026 | 0.1.0 | Revue de code et tests dynamiques locaux (5 sous-agents Claude, mode `--safe-actions`) | 0 critique, 0 haute, 4 moyennes et 17 basses corrigées — [rapport](docs/security-audit.md) |
+
+Une revue par Gemini (Antigravity CLI) était prévue ; elle a été refusée par le filtre de Gemini.

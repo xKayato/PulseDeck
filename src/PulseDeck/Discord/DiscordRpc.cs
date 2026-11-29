@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Pipes;
@@ -131,16 +131,41 @@ namespace PulseDeck.Discord
             _config.Save();
         }
 
+        [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool GetNamedPipeServerProcessId(Microsoft.Win32.SafeHandles.SafePipeHandle pipe, out uint processId);
+
+        /// <summary>Le processus serveur du tube est-il Discord (stable, PTB, Canary, Development) ?</summary>
+        private static bool IsDiscordServer(NamedPipeClientStream pipe)
+        {
+            try
+            {
+                if (!GetNamedPipeServerProcessId(pipe.SafePipeHandle, out uint pid) || pid == 0) return false;
+                using (var p = System.Diagnostics.Process.GetProcessById((int)pid))
+                    return p.ProcessName.StartsWith("Discord", StringComparison.OrdinalIgnoreCase);
+            }
+            catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException) { return false; }
+        }
+
         private async Task ConnectPipeAsync()
         {
             if (_pipe != null) Disconnect();
             Exception last = null;
             for (int i = 0; i < 10; i++)
             {
-                var pipe = new NamedPipeClientStream(".", "discord-ipc-" + i, PipeDirection.InOut, PipeOptions.Asynchronous);
+                // Identification seulement : le serveur du tube ne peut pas agir avec l'identité Windows de l'utilisateur
+                var pipe = new NamedPipeClientStream(".", "discord-ipc-" + i, PipeDirection.InOut, PipeOptions.Asynchronous,
+                    System.Security.Principal.TokenImpersonationLevel.Identification);
                 try
                 {
                     pipe.Connect(300);
+                    // Le tube doit appartenir à Discord (un autre programme pourrait créer ce nom quand Discord est fermé)
+                    if (!IsDiscordServer(pipe))
+                    {
+                        pipe.Dispose();
+                        last = new InvalidOperationException("le canal discord-ipc-" + i + " n'appartient pas à Discord");
+                        Log.Warn("Discord : " + last.Message + " — ignoré");
+                        continue;
+                    }
                     lock (_gate) { _pipe = pipe; _authenticated = false; }
                     break;
                 }
@@ -293,6 +318,7 @@ namespace PulseDeck.Discord
 
         private void ApplyVoiceState(JObj s)
         {
+            if (s == null) return;
             var user = s.Obj("user");
             string id = user?.Str("id");
             if (id == null) return;
@@ -374,12 +400,15 @@ namespace PulseDeck.Discord
                     var body = new byte[len];
                     if (!ReadExact(pipe, body, len)) break;
                     if (op == 2) { LastError = "Discord a fermé la connexion : " + Truncate(Encoding.UTF8.GetString(body), 120); break; }
-                    if (op == 3) { _ = WriteAsync(4, Json.ParseObject(Encoding.UTF8.GetString(body))); continue; }
-                    if (op != 1) continue;
+                    if (op != 1 && op != 3) continue;
                     JObj msg;
                     try { msg = Json.ParseObject(Encoding.UTF8.GetString(body)); }
                     catch (FormatException) { continue; }
-                    Handle(msg);
+                    if (op == 3) { _ = WriteAsync(4, msg); continue; }
+                    // Données inattendues : jamais d'exception qui arrête PulseDeck
+                    try { Handle(msg); }
+                    catch (Exception ex) when (ex is NullReferenceException || ex is InvalidCastException || ex is ArgumentException || ex is KeyNotFoundException || ex is FormatException)
+                    { Log.Debug("Discord : message ignoré (" + ex.GetType().Name + ")"); }
                 }
             }
             catch (Exception ex) when (ex is IOException || ex is ObjectDisposedException || ex is InvalidOperationException) { }

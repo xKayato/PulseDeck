@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Net.NetworkInformation;
@@ -58,7 +58,17 @@ namespace PulseDeck.Net
                 case "all": return new List<string> { "0.0.0.0" }; // déconseillé
                 default:
                     var l = new List<string> { "127.0.0.1" };
-                    l.AddRange(PrivateIPv4Addresses());
+                    // Interfaces en profil Public (Wi-Fi public, VPN…) exclues : ni le pare-feu ni l'utilisateur ne les considèrent sûres
+                    var categories = NetworkCategory.ByIp();
+                    foreach (var ip in PrivateIPv4Addresses())
+                    {
+                        if (categories.TryGetValue(ip, out var cat) && cat == NetworkCategory.Public)
+                        {
+                            Core.Log.Info($"Interface {ip} ignorée : réseau en profil Public (passez-le en Privé puis redémarrez PulseDeck)");
+                            continue;
+                        }
+                        l.Add(ip);
+                    }
                     return l;
             }
         }

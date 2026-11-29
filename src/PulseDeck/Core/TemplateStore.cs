@@ -21,13 +21,13 @@ namespace PulseDeck.Core
         public static readonly string[] WidgetTypes = { "gauge", "value", "card", "chart", "clock", "fps", "htop", "selfmon", "media", "button", "discord", "cores", "mixer", "obs" };
         public static readonly string[] Themes = { "dark", "light", "oled", "neon", "cyberpunk" };
 
-        private static readonly Regex IdPattern = new Regex("^[a-z0-9][a-z0-9_-]{0,63}$", RegexOptions.CultureInvariant);
-        private static readonly Regex WidgetIdPattern = new Regex("^[a-zA-Z0-9_-]{1,40}$", RegexOptions.CultureInvariant);
-        private static readonly Regex ColorPattern = new Regex("^#[0-9a-fA-F]{6}$", RegexOptions.CultureInvariant);
-        private static readonly Regex IconPattern = new Regex("^[a-z0-9-]{1,48}$", RegexOptions.CultureInvariant);
+        private static readonly Regex IdPattern = new Regex("^[a-z0-9][a-z0-9_-]{0,63}\\z", RegexOptions.CultureInvariant);
+        private static readonly Regex WidgetIdPattern = new Regex("^[a-zA-Z0-9_-]{1,40}\\z", RegexOptions.CultureInvariant);
+        private static readonly Regex ColorPattern = new Regex("^#[0-9a-fA-F]{6}\\z", RegexOptions.CultureInvariant);
+        private static readonly Regex IconPattern = new Regex("^[a-z0-9-]{1,48}\\z", RegexOptions.CultureInvariant);
         private readonly object _gate = new object();
 
-        private static readonly Regex ReservedNames = new Regex("^(con|prn|aux|nul|com[0-9]|lpt[0-9])$", RegexOptions.CultureInvariant);
+        private static readonly Regex ReservedNames = new Regex("^(con|prn|aux|nul|com[0-9]|lpt[0-9])\\z", RegexOptions.CultureInvariant);
 
         /// <summary>Identifiant = nom de fichier : a-z, 0-9, - et _, sans noms réservés de Windows.</summary>
         public static bool IsValidId(string id) => id != null && IdPattern.IsMatch(id) && !ReservedNames.IsMatch(id);
@@ -265,10 +265,13 @@ namespace PulseDeck.Core
             return r;
         }
 
+        /// <summary>Texte affichable : sans caractères de contrôle ni de mise en forme invisibles (bidi), borné.</summary>
+        public static string CleanText(string s, int max) => Text(s, max);
+
         private static string Text(string s, int max)
         {
             if (string.IsNullOrWhiteSpace(s)) return null;
-            var clean = new string(s.Where(c => !char.IsControl(c)).ToArray()).Trim();
+            var clean = new string(s.Where(c => !char.IsControl(c) && char.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.Format).ToArray()).Trim();
             if (clean.Length == 0) return null;
             return clean.Length > max ? clean.Substring(0, max) : clean;
         }

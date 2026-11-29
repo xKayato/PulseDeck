@@ -6,6 +6,8 @@ using System.Windows.Forms;
 using PulseDeck.Core;
 using PulseDeck.Tray;
 
+[assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
+
 namespace PulseDeck
 {
     internal static class Program
@@ -86,7 +88,7 @@ namespace PulseDeck
                 try
                 {
                     var config = new Config();
-                    if (portOverride >= 1024 && portOverride <= 65535) config.Set("server.port", (long)portOverride, persist: false);
+                    if (portOverride >= 1024 && portOverride <= 65535) config.PortOverride = portOverride;
                     app = new PulseApp(config);
                     app.Start();
                 }

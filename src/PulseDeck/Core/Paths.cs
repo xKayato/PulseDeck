@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 
 namespace PulseDeck.Core
@@ -40,10 +40,16 @@ namespace PulseDeck.Core
             }
         }
 
+        /// <summary>Exécutable lancé depuis un dossier de compilation (…\bin\Debug|Release) : les ressources
+        /// peuvent alors être cherchées dans le dépôt parent. Jamais pour une version installée.</summary>
+        public static bool IsDevBuild =>
+            AppDir.IndexOf(@"\bin\Release", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            AppDir.IndexOf(@"\bin\Debug", StringComparison.OrdinalIgnoreCase) >= 0;
+
         private static string FindResourceDir(string name, string marker)
         {
             var dir = new DirectoryInfo(AppDir);
-            for (int i = 0; i < 6 && dir != null; i++, dir = dir.Parent)
+            for (int i = 0; i < (IsDevBuild ? 6 : 1) && dir != null; i++, dir = dir.Parent)
             {
                 var candidate = Path.Combine(dir.FullName, name);
                 if (Directory.Exists(candidate) && (marker == null || File.Exists(Path.Combine(candidate, marker))))

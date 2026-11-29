@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Security.Cryptography;
 using System.Threading.Tasks;
@@ -70,7 +70,8 @@ namespace PulseDeck.Media
                     {
                         if (stream.Size > 0 && stream.Size <= MaxThumbBytes)
                         {
-                            if (!string.IsNullOrEmpty(stream.ContentType) && stream.ContentType.StartsWith("image/")) type = stream.ContentType;
+                            string ct = (stream.ContentType ?? "").ToLowerInvariant();
+                            if (ct == "image/png" || ct == "image/jpeg" || ct == "image/gif" || ct == "image/webp" || ct == "image/bmp") type = ct;
                             using (var s = stream.AsStreamForRead())
                             using (var ms = new MemoryStream((int)stream.Size))
                             {

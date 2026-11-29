@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using PulseDeck.Actions;
 using PulseDeck.Core;
@@ -14,7 +14,6 @@ namespace PulseDeck.Tests
         [InlineData("alt", "f10")]
         [InlineData("win", "shift", "s")]
         [InlineData("media_play_pause")]
-        [InlineData("CTRL", "Alt", "Delete")]
         public void AllowedHotkeys(params string[] keys) => Keyboard.Validate(keys);
 
         [Theory]
@@ -25,6 +24,14 @@ namespace PulseDeck.Tests
         [InlineData("ctrl", "ctrl")]
         [InlineData("ctrl", "lwin")]          // touche inconnue
         [InlineData("ctrl", "shift", "alt", "win", "x")]  // trop de touches
+        [InlineData("CTRL", "Alt", "Delete")]  // audit : raccourcis système sensibles
+        [InlineData("win", "r")]
+        [InlineData("win", "x")]
+        [InlineData("alt", "f4")]
+        [InlineData("ctrl", "shift", "esc")]
+        [InlineData("shift", "delete")]
+        [InlineData("delete")]
+        [InlineData("ctrl", "shift", "enter")]
         public void RejectedHotkeys(params string[] keys) => Assert.Throws<ArgumentException>(() => Keyboard.Validate(keys));
 
         [Fact]
@@ -57,6 +64,17 @@ namespace PulseDeck.Tests
             ActionRunner.Validate(new JObj { ["kind"] = "keyboard.hotkey", ["keys"] = new List<object> { "ctrl", "f13" } });
             Assert.Throws<ArgumentException>(() =>
                 ActionRunner.Validate(new JObj { ["kind"] = "keyboard.hotkey", ["keys"] = new List<object> { "x" } }));
+        }
+
+        [Fact]
+        public void KeysMustBeAList() =>
+            Assert.Throws<ArgumentException>(() => ActionRunner.Validate(new JObj { ["kind"] = "keyboard.hotkey", ["keys"] = "ctrl+shift+m" }));
+
+        [Fact]
+        public void MacroDelayNaNIsRejected()
+        {
+            var macro = new JObj { ["kind"] = "macro", ["steps"] = new List<object> { new JObj { ["delay_ms"] = "NaN" }, new JObj { ["kind"] = "media.next" } } };
+            Assert.Throws<ArgumentException>(() => ActionRunner.Validate(macro));
         }
     }
 }

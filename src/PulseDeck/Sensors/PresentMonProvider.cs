@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
@@ -40,7 +40,11 @@ namespace PulseDeck.Sensors
 
         public static string ExePath()
         {
-            foreach (var dir in new[] { Paths.AppDir, Path.Combine(Paths.AppDir, "..", "..", "..", ".."), Path.Combine(Paths.AppDir, "..", "..") })
+            // Version installée : uniquement à côté de l'exe. Compilation (bin\…) : dépôt parent.
+            var dirs = Paths.IsDevBuild
+                ? new[] { Paths.AppDir, Path.Combine(Paths.AppDir, "..", "..", "..", ".."), Path.Combine(Paths.AppDir, "..", "..") }
+                : new[] { Paths.AppDir };
+            foreach (var dir in dirs)
             {
                 var p = Path.GetFullPath(Path.Combine(dir, "vendor", "presentmon", "PresentMon.exe"));
                 if (File.Exists(p)) return p;

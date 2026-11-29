@@ -226,8 +226,23 @@ namespace PulseDeck.NativeDeck
             _thumb = null;
             var bytes = _app.Smtc.Thumb;
             if (url == null || bytes == null) return;
-            try { using (var ms = new MemoryStream(bytes)) _thumb = new Bitmap(Image.FromStream(ms)); }
-            catch (ArgumentException) { }
+            try
+            {
+                using (var ms = new MemoryStream(bytes))
+                using (var img = Image.FromStream(ms, false, false)) // en-tête lu sans décoder toute l'image
+                {
+                    if (img.Width <= 0 || img.Height <= 0 || (long)img.Width * img.Height > 16_000_000) return;
+                    // Copie réduite (≤ 512 px) : mémoire bornée quelle que soit la pochette
+                    double k = Math.Min(1.0, 512.0 / Math.Max(img.Width, img.Height));
+                    var bmp = new Bitmap(Math.Max(1, (int)(img.Width * k)), Math.Max(1, (int)(img.Height * k)));
+                    using (var g = Graphics.FromImage(bmp)) g.DrawImage(img, 0, 0, bmp.Width, bmp.Height);
+                    _thumb = bmp;
+                }
+            }
+            catch (Exception ex) when (ex is ArgumentException || ex is OverflowException || ex is OutOfMemoryException || ex is System.Runtime.InteropServices.ExternalException)
+            {
+                _thumb = null;
+            }
         }
 
         private void Toast(string text)

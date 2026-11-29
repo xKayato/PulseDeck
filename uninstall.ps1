@@ -20,6 +20,12 @@ foreach ($lnk in (Join-Path ([Environment]::GetFolderPath('Startup')) 'PulseDeck
 }
 
 $exe = Join-Path $InstallDir 'PulseDeck.exe'
+# Garde-fou : on ne supprime qu'un dossier d'installation PulseDeck (exe présent, pas un lecteur ni un dossier système)
+$full = [IO.Path]::GetFullPath($InstallDir).TrimEnd('\')
+if ((Test-Path $InstallDir) -and (-not (Test-Path $exe) -or $full.Length -le 3)) {
+    Write-Host "Dossier refusé : $InstallDir n'est pas une installation PulseDeck." -ForegroundColor Red
+    exit 1
+}
 if (-not $KeepFirewall -and (Get-NetFirewallRule -Group 'PulseDeck' -ErrorAction SilentlyContinue)) {
     $fw = Join-Path $InstallDir 'scripts\firewall-remove.ps1'
     if (-not (Test-Path $fw)) { $fw = Join-Path $PSScriptRoot 'scripts\firewall-remove.ps1' }

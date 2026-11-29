@@ -107,11 +107,14 @@ namespace PulseDeck.Core
             return baseObj;
         }
 
+        /// <summary>Port imposé par --port (instance de test) : prioritaire, jamais enregistré.</summary>
+        public int? PortOverride;
+
         public void Save()
         {
             lock (_gate)
             {
-                string tmp = _path + ".tmp";
+                string tmp = _path + "." + System.Diagnostics.Process.GetCurrentProcess().Id + ".tmp";
                 File.WriteAllText(tmp, Json.Serialize(_data, indent: true), new UTF8Encoding(false));
                 if (File.Exists(_path)) File.Replace(tmp, _path, null);
                 else File.Move(tmp, _path);

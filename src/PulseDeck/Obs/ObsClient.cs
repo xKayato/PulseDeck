@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
@@ -227,7 +227,8 @@ namespace PulseDeck.Obs
                         break;
                     case "ReplayBufferStateChanged": ReplayActive = e.Bool("outputActive"); break;
                     case "InputMuteStateChanged":
-                        if (e.Str("inputName") is string input) InputMuted[input] = e.Bool("inputMuted");
+                        if (e.Str("inputName") is string input && input.Length <= 200 && (InputMuted.Count < 256 || InputMuted.ContainsKey(input)))
+                            InputMuted[input] = e.Bool("inputMuted");
                         break;
                     case "SceneListChanged":
                         Scenes = (e.Get("scenes") as List<object>)?.OfType<JObj>().OrderByDescending(s => s.Num("sceneIndex")).Select(s => s.Str("sceneName")).Where(n => n != null).ToList() ?? Scenes;

@@ -22,6 +22,9 @@ namespace PulseDeck.Net
         public const int MaxHeaderBytes = 16 * 1024;
         public const int MaxBodyBytes = 2 * 1024 * 1024;
         public const int MaxConnections = 64;
+        /// <summary>Par appareil : un seul appareil du réseau ne peut pas occuper toutes les connexions.</summary>
+        public const int MaxConnectionsPerIp = 16;
+        private readonly Dictionary<IPAddress, int> _perIp = new Dictionary<IPAddress, int>();
         public const int MaxRequestsPerConnection = 200;
         private static readonly TimeSpan FirstRequestTimeout = TimeSpan.FromSeconds(15);
         private static readonly TimeSpan IdleTimeout = TimeSpan.FromSeconds(30);
@@ -94,9 +97,17 @@ namespace PulseDeck.Net
                     client.Close();
                     continue;
                 }
+                bool loopback = IPAddress.IsLoopback(remote);
+                lock (_perIp)
+                {
+                    _perIp.TryGetValue(remote, out int n);
+                    if (n >= (loopback ? MaxConnections / 2 : MaxConnectionsPerIp)) { client.Close(); continue; }
+                    _perIp[remote] = n + 1;
+                }
                 if (Interlocked.Increment(ref _connections) > MaxConnections)
                 {
                     Interlocked.Decrement(ref _connections);
+                    ReleaseIp(remote);
                     client.Close();
                     continue;
                 }
@@ -109,9 +120,19 @@ namespace PulseDeck.Net
                     finally
                     {
                         Interlocked.Decrement(ref _connections);
+                        ReleaseIp(remote);
                         client.Close();
                     }
                 });
+            }
+        }
+
+        private void ReleaseIp(IPAddress ip)
+        {
+            lock (_perIp)
+            {
+                if (!_perIp.TryGetValue(ip, out int n)) return;
+                if (n <= 1) _perIp.Remove(ip); else _perIp[ip] = n - 1;
             }
         }
 
@@ -195,8 +216,9 @@ namespace PulseDeck.Net
                 if (colon <= 0) throw new HttpError(400, "en-tête invalide");
                 string name = lines[i].Substring(0, colon).Trim();
                 string value = lines[i].Substring(colon + 1).Trim();
-                if (name.Equals("Host", StringComparison.OrdinalIgnoreCase) && req.Headers.ContainsKey("Host"))
-                    throw new HttpError(400, "Host dupliqué");
+                if ((name.Equals("Host", StringComparison.OrdinalIgnoreCase) || name.Equals("Content-Length", StringComparison.OrdinalIgnoreCase)
+                     || name.Equals("Transfer-Encoding", StringComparison.OrdinalIgnoreCase)) && req.Headers.ContainsKey(name))
+                    throw new HttpError(400, name + " dupliqué");
                 req.Headers[name] = value;
             }
 

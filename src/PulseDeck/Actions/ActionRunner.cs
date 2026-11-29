@@ -34,7 +34,7 @@ namespace PulseDeck.Actions
         /// <summary>Une macro à la fois : deux appuis rapides ne s'entremêlent pas.</summary>
         private readonly System.Threading.SemaphoreSlim _macroLock = new System.Threading.SemaphoreSlim(1, 1);
 
-        private static readonly Regex ProcessName = new Regex(@"^[\w .()+-]{1,64}(\.exe)?$", RegexOptions.CultureInvariant);
+        private static readonly Regex ProcessName = new Regex(@"^[\w .()+-]{1,64}(\.exe)?\z", RegexOptions.CultureInvariant);
         private readonly PulseApp _app;
 
         public ActionRunner(PulseApp app) { _app = app; }
@@ -47,6 +47,7 @@ namespace PulseDeck.Actions
             switch (kind)
             {
                 case "keyboard.hotkey":
+                    if (!(action.Get("keys") is List<object>)) throw new ArgumentException("touches attendues sous forme de liste");
                     Keyboard.Validate(Strings(action.Get("keys")));
                     break;
                 case "audio.app_mute":
@@ -83,8 +84,8 @@ namespace PulseDeck.Actions
                 if (!(s is JObj step)) throw new ArgumentException($"macro : étape {n} invalide");
                 if (step.Get("delay_ms") != null)
                 {
-                    double d = step.Num("delay_ms");
-                    if (d < 0 || d > MacroMaxDelayMs) throw new ArgumentException($"macro : pause de 0 à {MacroMaxDelayMs} ms");
+                    double d = step.Num("delay_ms", -1);
+                    if (!(d >= 0 && d <= MacroMaxDelayMs)) throw new ArgumentException($"macro : pause de 0 à {MacroMaxDelayMs} ms");
                     total += d;
                     continue;
                 }

@@ -101,7 +101,7 @@ namespace PulseDeck
 
         public void Start()
         {
-            Port = Config.GetInt("server.port", 8787);
+            Port = Config.PortOverride ?? Config.GetInt("server.port", 8787);
             var routes = new Routes(this);
             _server = new HttpServer(routes.Dispatch, Routes.Decorate);
             var hosts = NetInfo.BindAddresses(Config.Get("server.bind") ?? "auto");
@@ -125,8 +125,22 @@ namespace PulseDeck
 
         public bool HttpsEnabled => _server?.Certificate != null;
 
-        public string LocalUrl(string page = "/dashboard") =>
-            $"http://127.0.0.1:{Port}/auth?token={Uri.EscapeDataString(Config.Token)}&next={Uri.EscapeDataString(page)}";
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTime> _tickets =
+            new System.Collections.Concurrent.ConcurrentDictionary<string, DateTime>(StringComparer.Ordinal);
+
+        /// <summary>Lien d'ouverture locale : ticket à usage unique valable 60 s (le token n'apparaît jamais
+        /// dans l'historique du navigateur, qui peut être synchronisé dans le cloud).</summary>
+        public string LocalUrl(string page = "/dashboard")
+        {
+            foreach (var kv in _tickets) if (kv.Value < DateTime.UtcNow) _tickets.TryRemove(kv.Key, out _);
+            string ticket = Config.NewToken();
+            _tickets[ticket] = DateTime.UtcNow.AddSeconds(60);
+            return $"http://127.0.0.1:{Port}/auth?ticket={ticket}&next={Uri.EscapeDataString(page)}";
+        }
+
+        /// <summary>Consomme un ticket (une seule fois, avant expiration).</summary>
+        public bool UseTicket(string ticket) =>
+            !string.IsNullOrEmpty(ticket) && _tickets.TryRemove(ticket, out var exp) && exp >= DateTime.UtcNow;
 
         /// <summary>Nouveau token + PIN ; tous les écrans sont déconnectés et doivent se réappairer.</summary>
         public void RegenerateSecrets()

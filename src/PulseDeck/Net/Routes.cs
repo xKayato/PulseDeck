@@ -25,7 +25,9 @@ namespace PulseDeck.Net
             ["X-Frame-Options"] = "DENY",
             ["Content-Security-Policy"] =
                 "default-src 'self'; img-src 'self' data: blob:; media-src 'self'; style-src 'self' 'unsafe-inline'; " +
-                "script-src 'self'; connect-src 'self' ws: wss:; frame-ancestors 'none'; base-uri 'none'",
+                "script-src 'self'; connect-src 'self' ws: wss:; object-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+            ["Cross-Origin-Opener-Policy"] = "same-origin",
+            ["Cross-Origin-Resource-Policy"] = "same-origin",
             ["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()",
         };
 
@@ -127,6 +129,8 @@ namespace PulseDeck.Net
         {
             foreach (var kv in SecurityHeaders)
                 if (!resp.Headers.ContainsKey(kv.Key)) resp.Headers[kv.Key] = kv.Value;
+            if (!resp.Headers.ContainsKey("Cache-Control") && resp.ContentType != null && resp.ContentType.StartsWith("application/json"))
+                resp.Headers["Cache-Control"] = "no-store";
         }
 
         // --------------------------------------------------------------- helpers
@@ -137,7 +141,8 @@ namespace PulseDeck.Net
 
         private static void RequireLocal(HttpRequest req)
         {
-            if (!Security.IsLoopback(req.Remote)) throw new HttpError(403, "accessible uniquement depuis ce PC (127.0.0.1)");
+            if (!Security.IsLoopback(req.Remote) || !Security.IsLoopbackHostHeader(req.Host))
+                throw new HttpError(403, "accessible uniquement depuis ce PC (127.0.0.1)");
         }
 
         private HttpResponse Page(string name)
@@ -161,7 +166,9 @@ namespace PulseDeck.Net
         private HttpResponse AuthWithToken(HttpRequest req)
         {
             string token = req.QueryValue("token");
-            if (!Security.TokenMatches(token, _app.Config.Token)) throw new HttpError(401, "token invalide");
+            // Ticket à usage unique (ouverture depuis la barre des tâches, sur ce PC uniquement)
+            if (token == null && Security.IsLoopback(req.Remote) && _app.UseTicket(req.QueryValue("ticket"))) token = _app.Config.Token;
+            if (!Security.TokenMatches(token, _app.Config.Token)) throw new HttpError(401, "lien invalide ou expiré : rouvrez-le depuis l'icône PulseDeck");
             string next = req.QueryValue("next");
             if (next != "/dashboard" && next != "/editor") next = "/dashboard";
             return HttpResponse.Redirect(next).WithCookie(Security.CookieName, token, Security.CookieMaxAge);
@@ -284,7 +291,7 @@ namespace PulseDeck.Net
 
         /// <summary>Volume général (0-100), sourdine, micro.</summary>
         private static readonly System.Text.RegularExpressions.Regex AppName =
-            new System.Text.RegularExpressions.Regex(@"^(#system|[\w .()+-]{1,64})$");
+            new System.Text.RegularExpressions.Regex(@"^(#system|[\w .()+-]{1,64})\z");
 
         private HttpResponse AudioCommand(HttpRequest req)
         {
@@ -346,7 +353,6 @@ namespace PulseDeck.Net
                 ["template"] = t,
                 ["theme"] = t.Str("theme") ?? _app.Config.GetString("dashboard.theme", "dark"),
                 ["templates"] = _templates.List().Cast<object>().ToList(),
-                ["launchers"] = _app.Launchers.List().Select(l => (object)new JObj { ["id"] = l.Str("id"), ["name"] = l.Str("name"), ["target"] = l.Str("target") }).ToList(),
             });
         }
 
@@ -430,6 +436,7 @@ namespace PulseDeck.Net
                 ["max_grid"] = (long)TemplateStore.MaxGrid,
                 ["gpus"] = _app.Sensors.Gpus.Select(g => (object)new JObj { ["id"] = g.Id, ["name"] = g.Name, ["integrated"] = g.Integrated }).ToList(),
                 ["templates"] = _templates.List().Cast<object>().ToList(),
+                ["launchers"] = _app.Launchers.List().Select(l => (object)new JObj { ["id"] = l.Str("id"), ["name"] = l.Str("name"), ["target"] = l.Str("target") }).ToList(),
             });
         }
 
@@ -450,8 +457,8 @@ namespace PulseDeck.Net
             };
         }
 
-        private static readonly System.Text.RegularExpressions.Regex DiscordId = new System.Text.RegularExpressions.Regex(@"^\d{15,25}$");
-        private static readonly System.Text.RegularExpressions.Regex DiscordSecret = new System.Text.RegularExpressions.Regex(@"^[A-Za-z0-9_\-]{16,100}$");
+        private static readonly System.Text.RegularExpressions.Regex DiscordId = new System.Text.RegularExpressions.Regex(@"^\d{15,25}\z");
+        private static readonly System.Text.RegularExpressions.Regex DiscordSecret = new System.Text.RegularExpressions.Regex(@"^[A-Za-z0-9_\-]{16,100}\z");
 
         private HttpResponse DiscordSave(HttpRequest req)
         {
@@ -505,7 +512,7 @@ namespace PulseDeck.Net
         }
 
         private static readonly System.Text.RegularExpressions.Regex ExeName =
-            new System.Text.RegularExpressions.Regex(@"^[\w .()+-]{1,60}\.exe$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            new System.Text.RegularExpressions.Regex(@"^[\w .()+-]{1,60}\.exe\z", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
         private HttpResponse AutoProfileSave(HttpRequest req)
         {
@@ -527,8 +534,8 @@ namespace PulseDeck.Net
                     if (proc == null || !ExeName.IsMatch(proc)) throw new HttpError(400, $"programme invalide : {proc}");
                     if (!TemplateStore.IsValidId(tpl)) throw new HttpError(400, $"profil invalide pour {proc}");
                     var rule = new JObj { ["process"] = proc, ["template"] = tpl };
-                    string label = r.Str("label")?.Trim();
-                    if (!string.IsNullOrEmpty(label)) rule["label"] = label.Length > 40 ? label.Substring(0, 40) : label;
+                    string label = TemplateStore.CleanText(r.Str("label"), 40);
+                    if (label != null) rule["label"] = label;
                     clean.Add(rule);
                 }
                 _app.Config.Set("autoprofile.rules", clean);

@@ -31,10 +31,14 @@ namespace PulseDeck.Tests
         [InlineData("127.0.0.1")]
         [InlineData("localhost:8787")]
         [InlineData("[::1]:8787")]
-        [InlineData("MON-PC:8787")]
-        [InlineData("mon-pc.local")]
-        [InlineData("box.home.arpa")]
         public void LocalHostHeadersAreAllowed(string host) => Assert.True(Security.IsLocalHostHeader(host));
+
+        [Fact]
+        public void OwnMachineNameIsAllowed()
+        {
+            Assert.True(Security.IsLocalHostHeader(System.Environment.MachineName + ":8787"));
+            Assert.True(Security.IsLocalHostHeader(System.Environment.MachineName.ToLowerInvariant() + ".local"));
+        }
 
         [Theory]
         [InlineData("evil.example.com")]
@@ -42,7 +46,25 @@ namespace PulseDeck.Tests
         [InlineData("")]
         [InlineData(null)]
         [InlineData("a b")]
+        [InlineData("evil.local:8787")]      // audit : nom quelconque résolu en local (DNS rebinding)
+        [InlineData("box.home.arpa")]
+        [InlineData("autre-pc")]
         public void RebindingHostHeadersAreRefused(string host) => Assert.False(Security.IsLocalHostHeader(host));
+
+        [Theory]
+        [InlineData("127.0.0.1:8787")]
+        [InlineData("localhost")]
+        [InlineData("[::1]:8787")]
+        public void EditorAcceptsLoopbackHost(string host) => Assert.True(Security.IsLoopbackHostHeader(host));
+
+        [Theory]
+        [InlineData("192.168.1.29:8787")]
+        [InlineData("evil.local:8787")]
+        [InlineData("127.0.0.1.evil.com")]
+        [InlineData("127.0.0.1:8787@evil.com")]
+        [InlineData("localhost.evil.com")]
+        [InlineData(null)]
+        public void EditorRefusesOtherHosts(string host) => Assert.False(Security.IsLoopbackHostHeader(host));
 
         [Fact]
         public void TokenComparison()
