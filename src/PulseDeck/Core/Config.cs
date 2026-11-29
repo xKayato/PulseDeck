@@ -32,11 +32,13 @@ namespace PulseDeck.Core
             ["modules"] = new JObj
             {
                 ["clock"] = true,
+                ["sensors"] = true,
+                ["cpu_ram"] = true,
                 ["afterburner"] = true,
                 ["hwinfo"] = true,
                 ["nvml"] = true,
                 ["pdh_gpu"] = true,
-                ["cpu_ram"] = true,
+                ["acpi"] = true,
                 ["processes"] = true,
                 ["media"] = true,
                 ["presentmon"] = false,

@@ -23,7 +23,7 @@ tablette via un simple navigateur (PWA plein écran). **Aucune appli mobile à i
 | Jalon | Contenu | État |
 |---|---|---|
 | 1 | Architecture, serveur HTTP + WebSocket natif, sécurité LAN, mode veille, systray | ✅ |
-| 2 | Capteurs CPU/GPU/RAM (Afterburner, HWiNFO, NVML, PDH), historique, top processus, auto-monitoring | ⏳ |
+| 2 | Capteurs CPU/GPU/RAM (Afterburner, HWiNFO, NVML, PDH), historique, top processus, auto-monitoring | ✅ |
 | 3 | Dashboard mobile, 5 thèmes, courbes, alertes par seuils, Wake Lock, PWA | ⏳ |
 | 4 | Contrôle média SMTC, boutons Stream Deck/macros, pack de 150+ icônes Lucide | ⏳ |
 | 5 | Éditeur HUD drag & drop sur PC, templates JSON | ⏳ |

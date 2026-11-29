@@ -151,7 +151,9 @@ namespace PulseDeck.Net
                     // Snapshot immédiat de la dernière valeur connue
                     foreach (var t in added)
                     {
-                        var d = t == "modules" ? ModulesPayload() : _app.Scheduler.LastValue(t);
+                        var d = t == "modules" ? ModulesPayload()
+                              : t == "history" ? _app.History.Snapshot()
+                              : _app.Scheduler.LastValue(t);
                         if (d != null)
                             await Send(client, new JObj { ["t"] = "data", ["topic"] = t, ["d"] = d }).ConfigureAwait(false);
                     }

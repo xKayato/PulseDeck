@@ -48,6 +48,52 @@ onglet en arrière-plan) et se reconnecte au retour.
 | `media` | événements SMTC | 4 |
 | `fps` | 1 Hz | 7 |
 
+## Contenu des topics
+
+**`sensors`** (1 Hz). Une valeur `null` signifie « inconnu » et s'affiche `--`. Chaque bloc `src`
+indique la source qui a fourni chaque valeur.
+
+```json
+{
+  "cpu": {"name": "AMD Ryzen 7 9800X3D", "cores": 8, "threads": 16, "load": 5.1, "temp": 44.5,
+          "clock_mhz": 4700, "power_w": 37.3, "src": {"temp": "Afterburner", "load": "Windows"}},
+  "ram": {"used_gb": 15.4, "total_gb": 31.1, "pct": 49.5, "speed_mts": 6000},
+  "gpus": [{"id": "10de-2216-40611458-0", "name": "NVIDIA GeForce RTX 3080", "integrated": false,
+            "load": 4, "temp": 32, "clock_mhz": 1800, "vram_used_mb": 1830, "vram_total_mb": 10051,
+            "vram_pct": 18.2, "power_w": 105, "fan_pct": 0}],
+  "gpu": "10de-2216-40611458-0",
+  "fps": {"avg": null, "low1": null, "low01": null, "frametime_ms": null, "src": null}
+}
+```
+
+L'identifiant GPU (`vendor-device-subsys-rang`) reste stable d'un redémarrage à l'autre,
+contrairement au LUID Windows.
+
+**`history`** : envoyé une fois à l'abonnement (`series` contient `cpu.load`, `cpu.temp`,
+`gpu.load`, `gpu.temp`, `ram.pct`, `vram.pct` et `fps`, du plus ancien au plus récent). Le client
+le complète ensuite avec le flux `sensors`. Comme les capteurs dorment sans client, l'historique ne
+couvre que les périodes où un écran était connecté.
+
+**`htop`** (toutes les 2,5 s) : `items` contient l'union des 30 premiers groupes d'exécutables
+par CPU, par RAM (working set privé) et par disque. Le widget trie et tronque lui-même la liste.
+
+**`selfmon`** (1 Hz) : CPU %, RAM privée et working set de PulseDeck, threads, handles, débit
+WebSocket, et coût de chaque module et de chaque source.
+
+## Sources de capteurs (ordre de priorité)
+
+| Module | Fournit | Chargé si… |
+|---|---|---|
+| `cpu_ram` | charge et fréquence CPU, RAM | toujours (API Windows, quasi gratuit) |
+| `afterburner` | températures CPU/GPU, GPU complet, FPS (si RTSS) | MSI Afterburner lancé |
+| `hwinfo` | température et consommation CPU | une valeur CPU manque encore |
+| `nvml` | GPU NVIDIA complet | le GPU affiché est NVIDIA et une valeur manque |
+| `pdh_gpu` | charge et VRAM (tous fabricants) | charge ou VRAM du GPU affiché manquante |
+| `acpi` | température approximative | aucune autre température CPU |
+
+Une source n'est **jamais ouverte** si les sources précédentes ont tout fourni, et elle est
+refermée après 30 s d'inutilité.
+
 ## API HTTP
 
 | Route | Auth | Description |
@@ -61,3 +107,6 @@ onglet en arrière-plan) et se reconnecte au retour.
 | `POST /api/modules/{name}` `{"enabled":bool}` | token | Module ON/OFF |
 | `POST /api/pause` `{"paused":bool}` | token | Pause globale |
 | `GET /api/network` | token + 127.0.0.1 | IP LAN détectées |
+| `GET /api/gpus` | token | GPU détectés, réglage et GPU sélectionné |
+| `GET /api/settings` | token | Configuration (sans secrets) |
+| `POST /api/settings` `{"sensors.gpu":"auto"\|id, "sensors.history_seconds":120\|300\|900}` | token | Réglages (liste blanche) |

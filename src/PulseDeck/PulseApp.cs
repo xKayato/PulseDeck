@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
 using PulseDeck.Collectors;
 using PulseDeck.Core;
 using PulseDeck.Net;
@@ -32,13 +34,35 @@ namespace PulseDeck
             Hub = new Hub(this);
             Scheduler = new Scheduler(config, (topic, data) => Hub.PublishAsync(topic, data));
             Scheduler.ModulesChanged += () => { _ = Hub.BroadcastModules(); };
+            Scheduler.SleepEntered += ScheduleTrim;
+            History = new History(config.GetInt("sensors.history_seconds", 300));
 
-            foreach (var c in CreateCollectors()) Scheduler.Register(c);
+            Sensors = new SensorsCollector(this);
+            Scheduler.Register(new ClockCollector(this));
+            Scheduler.Register(Sensors);
+            foreach (var p in Sensors.Providers) Scheduler.RegisterSubModule(Sensors.Name, p);
+            Scheduler.Register(new ProcessesCollector(this));
+            Scheduler.Register(new SelfMonCollector(this));
         }
 
-        private IEnumerable<Collector> CreateCollectors()
+        public History History { get; }
+        public SensorsCollector Sensors { get; }
+
+        private int _trimGeneration;
+
+        /// <summary>En veille : libère la mémoire inutilisée (le dashboard fermé ne coûte rien).</summary>
+        private void ScheduleTrim()
         {
-            yield return new ClockCollector(this);
+            int gen = Interlocked.Increment(ref _trimGeneration);
+            Task.Delay(5000).ContinueWith(_ =>
+            {
+                if (gen != _trimGeneration || !Scheduler.Sleeping) return;
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+                Native.Win32.EmptyWorkingSet(Native.Win32.GetCurrentProcess());
+                Log.Debug("Veille : mémoire compactée");
+            });
         }
 
         /// <summary>Token via Authorization: Bearer, cookie pd_token ou ?token=.</summary>

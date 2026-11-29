@@ -19,7 +19,8 @@ namespace PulseDeck.Collectors
                 Runs++;
                 LastMs = ms;
                 if (ms > MaxMs) MaxMs = ms;
-                AvgMs = Runs == 1 ? ms : AvgMs * 0.95 + ms * 0.05; // moyenne mobile exponentielle
+                // moyenne exacte sur les 20 premiers échantillons, puis moyenne mobile exponentielle
+                AvgMs = Runs <= 20 ? AvgMs + (ms - AvgMs) / Runs : AvgMs * 0.95 + ms * 0.05;
             }
         }
 
@@ -47,11 +48,19 @@ namespace PulseDeck.Collectors
         }
     }
 
-    public enum CollectorStatus { Idle, Running, Unavailable, Error, Disabled }
+    public enum CollectorStatus { Idle, Running, Standby, Unavailable, Error, Disabled }
+
+    /// <summary>Module affiché dans l'auto-monitoring (collecteur ou sous-source de capteurs).</summary>
+    public interface IModule
+    {
+        string Name { get; }
+        string Label { get; }
+        JObj Info();
+    }
 
     /// <summary>Un collecteur ne tourne que si son module est activé, qu'un client est abonné
     /// à l'un de ses topics et que l'application n'est pas en pause. Sinon : 0 % CPU.</summary>
-    public abstract class Collector
+    public abstract class Collector : IModule
     {
         /// <summary>Identifiant du module (clé dans config.modules).</summary>
         public abstract string Name { get; }
@@ -63,6 +72,8 @@ namespace PulseDeck.Collectors
         public virtual int IntervalMs => 1000;
 
         public readonly CostStats Stats = new CostStats();
+        /// <summary>Temps (ms) à exclure du coût de l'exécution en cours (ex. ouverture unique d'une source).</summary>
+        public double ExcludeMs;
         internal readonly System.Threading.SemaphoreSlim RunLock = new System.Threading.SemaphoreSlim(1, 1);
         public volatile bool Available = true;
         public CollectorStatus Status = CollectorStatus.Idle;

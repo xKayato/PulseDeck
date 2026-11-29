@@ -63,11 +63,26 @@ namespace PulseDeck.Core
             Reconcile();
         }
 
+        private readonly Dictionary<string, List<IModule>> _subModules = new Dictionary<string, List<IModule>>(StringComparer.Ordinal);
+
+        /// <summary>Sous-modules (ex. sources de capteurs) affichés et pilotables comme des modules.</summary>
+        public void RegisterSubModule(string parent, IModule module)
+        {
+            lock (_gate)
+            {
+                if (!_subModules.TryGetValue(parent, out var list)) _subModules[parent] = list = new List<IModule>();
+                list.Add(module);
+            }
+        }
+
+        private bool IsKnownModule(string name) =>
+            _collectors.ContainsKey(name) || _subModules.Values.Any(l => l.Any(m => m.Name == name));
+
         public void SetModuleEnabled(string name, bool enabled)
         {
             lock (_gate)
             {
-                if (!_collectors.ContainsKey(name)) throw new KeyNotFoundException(name);
+                if (!IsKnownModule(name)) throw new KeyNotFoundException(name);
                 _unavailableSince.Remove(name);
             }
             _config.Set("modules." + name, enabled);
@@ -110,8 +125,15 @@ namespace PulseDeck.Core
                     else if (c.Status == CollectorStatus.Disabled) c.Status = CollectorStatus.Idle;
                 }
             }
-            if (changed) ModulesChanged?.Invoke();
+            if (changed)
+            {
+                ModulesChanged?.Invoke();
+                if (Sleeping) SleepEntered?.Invoke();
+            }
         }
+
+        /// <summary>Déclenché quand plus aucun collecteur ne tourne.</summary>
+        public event Action SleepEntered;
 
         public void StopAll()
         {
@@ -171,6 +193,7 @@ namespace PulseDeck.Core
                 while (!ct.IsCancellationRequested)
                 {
                     sw.Restart();
+                    c.ExcludeMs = 0;
                     JObj data = null;
                     try
                     {
@@ -188,7 +211,7 @@ namespace PulseDeck.Core
                             return;
                         }
                     }
-                    c.Stats.Record(sw.Elapsed.TotalMilliseconds);
+                    c.Stats.Record(Math.Max(0, sw.Elapsed.TotalMilliseconds - c.ExcludeMs));
                     if (data != null)
                     {
                         lock (_gate) _last[c.Topic] = data;
@@ -217,6 +240,14 @@ namespace PulseDeck.Core
                 var info = c.Info();
                 info["enabled"] = ModuleEnabled(c.Name);
                 list.Add(info);
+                List<IModule> subs;
+                lock (_gate) subs = _subModules.TryGetValue(c.Name, out var l) ? l.ToList() : new List<IModule>();
+                foreach (var m in subs)
+                {
+                    var si = m.Info();
+                    si["enabled"] = ModuleEnabled(m.Name);
+                    list.Add(si);
+                }
             }
             return list;
         }

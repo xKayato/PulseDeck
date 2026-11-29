@@ -48,6 +48,9 @@ namespace PulseDeck.Net
             Get("/api/status", Status);
             Post("/api/pause", Pause);
             Get("/api/network", Network);
+            Get("/api/gpus", Gpus);
+            Get("/api/settings", req => { RequireAuth(req); return HttpResponse.JsonBody(_app.Config.PublicView()); });
+            Post("/api/settings", Settings);
             PrefixPost("/api/modules/", ToggleModule);
             PrefixGet("/static/", Static);
         }
@@ -187,6 +190,51 @@ namespace PulseDeck.Net
             catch (KeyNotFoundException) { throw new HttpError(404, "module inconnu : " + name); }
             _ = _app.Hub.BroadcastModules();
             return HttpResponse.JsonBody(new JObj { ["ok"] = true, ["name"] = name, ["enabled"] = enabled });
+        }
+
+        private HttpResponse Gpus(HttpRequest req)
+        {
+            RequireAuth(req);
+            _app.Sensors.EnsureInitialized();
+            return HttpResponse.JsonBody(new JObj
+            {
+                ["setting"] = _app.Config.GetString("sensors.gpu", "auto"),
+                ["selected"] = _app.Sensors.SelectedGpuId(),
+                ["gpus"] = _app.Sensors.Gpus.Select(g => (object)new JObj
+                {
+                    ["id"] = g.Id,
+                    ["name"] = g.Name,
+                    ["vendor"] = g.Vendor,
+                    ["integrated"] = g.Integrated,
+                    ["integrated_source"] = g.IntegratedSource,
+                    ["vram_mb"] = Math.Round(g.DedicatedMb),
+                }).ToList(),
+            });
+        }
+
+        /// <summary>Réglages modifiables : liste blanche stricte de clés et de valeurs.</summary>
+        private HttpResponse Settings(HttpRequest req)
+        {
+            RequireAuth(req);
+            var body = req.BodyJson();
+            var applied = new JObj();
+            if (body.Get("sensors.gpu") is string gpu)
+            {
+                _app.Sensors.EnsureInitialized();
+                if (gpu != "auto" && !_app.Sensors.Gpus.Any(g => g.Id == gpu)) throw new HttpError(400, "GPU inconnu : " + gpu);
+                _app.Config.Set("sensors.gpu", gpu);
+                applied["sensors.gpu"] = gpu;
+            }
+            if (body.Get("sensors.history_seconds") != null)
+            {
+                int s = (int)Json.ToDouble(body.Get("sensors.history_seconds"));
+                if (s != 120 && s != 300 && s != 900) throw new HttpError(400, "history_seconds : 120, 300 ou 900");
+                _app.Config.Set("sensors.history_seconds", (long)s);
+                _app.History.Resize(s);
+                applied["sensors.history_seconds"] = (long)s;
+            }
+            if (applied.Count == 0) throw new HttpError(400, "aucun réglage reconnu");
+            return HttpResponse.JsonBody(new JObj { ["ok"] = true, ["applied"] = applied });
         }
 
         private HttpResponse Network(HttpRequest req)
