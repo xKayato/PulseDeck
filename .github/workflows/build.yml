@@ -35,7 +35,7 @@ jobs:
           if (Test-Path src/PulseDeck/bin/Release/templates) { Copy-Item -Recurse src/PulseDeck/bin/Release/templates $out }
           Copy-Item README.md, LICENSE, CREDITS.md, THIRD_PARTY_NOTICES.md, SECURITY.md, install.ps1, install.bat, uninstall.ps1 $out
           New-Item -ItemType Directory -Force "$out/scripts" | Out-Null
-          Copy-Item scripts/firewall-*.ps1 "$out/scripts"
+          Copy-Item scripts/firewall-*.ps1, scripts/fps-setup.ps1 "$out/scripts"
           Compress-Archive -Path $out -DestinationPath dist/PulseDeck.zip -Force
 
       - uses: actions/upload-artifact@v4

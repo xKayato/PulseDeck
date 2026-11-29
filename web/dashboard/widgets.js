@@ -13,6 +13,10 @@
     return { el, body, titleEl };
   }
 
+  /** Le topic « fps » ne transporte rien : il signale au PC qu'un écran affiche des FPS
+   *  (sinon le module PresentMon, coûteux, reste arrêté). */
+  const withFps = (keys) => (keys.some((k) => String(k).startsWith("fps.")) ? ["sensors", "fps"] : ["sensors"]);
+
   function setState(el, state) {
     el.classList.toggle("state-warn", state === "warn");
     el.classList.toggle("state-crit", state === "crit");
@@ -35,7 +39,7 @@
     const sub = s("text", { class: "g-sub", x: 60, y: 112, "text-anchor": "middle" }, d.long || "");
     body.appendChild(h("div.gauge", null, s("svg", { viewBox: "0 0 120 120", role: "img", "aria-label": d.long || key }, track, bar, val, unit, sub)));
     return {
-      el, topics: ["sensors"],
+      el, topics: withFps([key]),
       onData(topic, f) {
         const v = M.value(f, key, o.gpu);
         setText(val, M.format(v, key));
@@ -55,7 +59,7 @@
     const num = h("span.num.alert-value", { text: "--" });
     body.appendChild(h("div.big", null, num, h("span.unit", { text: o.unit || d.unit || "" })));
     return {
-      el, topics: ["sensors"],
+      el, topics: withFps([key]),
       onData(topic, f) {
         const v = M.value(f, key, o.gpu);
         setText(num, M.format(v, key, o.digits));
@@ -155,7 +159,7 @@
       min: 0, max: allPct ? 100 : undefined,
     });
     return {
-      el, topics: ["sensors", "history"],
+      el, topics: withFps(keys).concat("history"),
       onData(topic, d) {
         if (topic === "history") {
           for (const k of keys) {
@@ -212,12 +216,13 @@
     body.appendChild(src);
     body.style.alignItems = "center";
     return {
-      el, topics: ["sensors"],
+      el, topics: ["sensors", "fps"],
       onData(topic, f) {
+        if (topic !== "sensors") return;
         const p = f.fps || {};
         setText(main, p.avg == null ? "--" : Math.round(p.avg));
         setText(low, p.low1 == null ? "--" : Math.round(p.low1));
-        setText(src, p.src ? `via ${p.src}` : "module FPS inactif");
+        setText(src, p.src ? (p.app ? `${p.app.replace(/\.exe$/i, "")} · ${p.src}` : `via ${p.src}`) : "module FPS inactif");
       },
     };
   }

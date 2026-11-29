@@ -15,11 +15,11 @@ namespace PulseDeck.Collectors
         public override string Name => "sensors";
         public override string Label => "Capteurs";
         public override string Topic => "sensors";
-        public override string[] WakeTopics => new[] { "sensors", "history" };
+        /// <summary>« fps » : marqueur publié par les widgets FPS, qui autorise le module PresentMon.</summary>
+        public override string[] WakeTopics => new[] { "sensors", "history", "fps" };
 
         private const int RetryMs = 30000;
         private const int MaxErrors = 3;
-        private const int IdleCloseTicks = 30;
 
         public readonly List<SensorProvider> Providers;
         private readonly SensorContext _ctx = new SensorContext();
@@ -38,6 +38,7 @@ namespace PulseDeck.Collectors
                 new NvmlProvider(),
                 new PdhGpuProvider(),
                 new AcpiThermalProvider(),
+                new PresentMonProvider(),
             };
         }
 
@@ -95,7 +96,11 @@ namespace PulseDeck.Collectors
 
         public override JObj Collect()
         {
-            var frame = new SensorFrame(Gpus) { SelectedGpuId = SelectedGpuId() };
+            var frame = new SensorFrame(Gpus)
+            {
+                SelectedGpuId = SelectedGpuId(),
+                FpsWanted = App.Hub.ActiveTopics().Contains("fps"),
+            };
             foreach (var p in Providers)
             {
                 if (!App.Config.GetBool("modules." + p.Name, true))
@@ -107,7 +112,7 @@ namespace PulseDeck.Collectors
                 if (!p.IsNeeded(frame))
                 {
                     // Source inutile : jamais ouverte, ou refermée après 30 s pour libérer la mémoire
-                    if (p.IsOpen && ++p.IdleTicks >= IdleCloseTicks) CloseProvider(p, CollectorStatus.Standby);
+                    if (p.IsOpen && ++p.IdleTicks >= p.IdleCloseTicks) CloseProvider(p, CollectorStatus.Standby);
                     if (p.Status != CollectorStatus.Unavailable || !p.IsOpen) p.Status = CollectorStatus.Standby;
                     p.Detail = "non requise (valeurs déjà fournies)";
                     continue;

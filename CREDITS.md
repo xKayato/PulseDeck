@@ -44,7 +44,7 @@ ajoutée dans `web/fonts/` et listée ci-dessous.
 | Lucide Icons 1.84.0 (228 icônes) | Boutons, interface | ISC (+ MIT Feather pour une partie) | Oui, avec sa licence |
 | Windows Runtime (SMTC, `Microsoft.Windows.SDK.Contracts`) | Contrôle média | Métadonnées de compilation Microsoft | Non (API de Windows) |
 | Encodeur QR Code | Appairage | MIT (code propre à PulseDeck, écrit d'après la norme ISO/IEC 18004 et l'algorithme de référence publié par Project Nayuki) | Inclus dans l'exe |
-| Intel PresentMon | FPS optionnels (jalon 7) | MIT | Non (téléchargé par l'installateur, à la demande) |
+| Intel PresentMon 2.6.0 | Module FPS optionnel | MIT — Copyright (C) 2017-2024 Intel Corporation | Non (téléchargé à la demande depuis les releases officielles, SHA-256 et signature Intel vérifiés, licence copiée à côté) |
 | xUnit | Tests (développement uniquement) | Apache 2.0 | Non |
 
 Les textes de licence des composants redistribués sont listés dans

@@ -24,6 +24,8 @@ namespace PulseDeck.Sensors
         public int ConsecutiveErrors;
         /// <summary>Secondes consécutives sans être requise (fermeture après 30 s pour libérer la RAM).</summary>
         public int IdleTicks;
+        /// <summary>Secondes d'inutilité avant fermeture (plus court pour les sources coûteuses).</summary>
+        public virtual int IdleCloseTicks => 30;
         /// <summary>Raison lisible de l'état (ex. "Afterburner non lancé", "non requis").</summary>
         public string Detail = "";
 

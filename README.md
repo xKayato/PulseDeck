@@ -33,7 +33,7 @@ installer.**
 
 | | |
 |---|---|
-| **Capteurs** | CPU (charge, température, fréquence, conso), GPU (charge, température, fréquence, VRAM, conso, ventilateur), RAM (Go, %, MT/s), FPS et 1 % low (via Afterburner/RTSS si actif), heure PC |
+| **Capteurs** | CPU (charge, température, fréquence, conso), GPU (charge, température, fréquence, VRAM, conso, ventilateur), RAM (Go, %, MT/s), FPS et 1 % low (Intel PresentMon sans injection, ou Afterburner/RTSS), heure PC |
 | **Sources** | API Windows, MSI Afterburner (mémoire partagée), HWiNFO (mémoire partagée), NVIDIA NVML, compteurs GPU Windows, ACPI, avec repli automatique |
 | **Courbes** | Historique 2 / 5 / 15 min à 1 Hz |
 | **Top applis** | Façon htop : X premiers par CPU, RAM ou disque, regroupés par exécutable |
@@ -52,7 +52,9 @@ installer.**
    - ajoute un raccourci au menu Démarrer ;
    - propose le **démarrage automatique** avec Windows ;
    - propose la **règle de pare-feu « réseaux privés uniquement »** (cette étape seule demande les
-     droits administrateur).
+     droits administrateur) ;
+   - propose le **module FPS** optionnel (Intel PresentMon), voir
+     [docs/anticheat.md](docs/anticheat.md#module-fps--intel-presentmon-optionnel).
 3. Une icône apparaît dans la barre des tâches. Cliquez sur la bulle, ou faites un clic droit →
    **Connecter un téléphone (QR Code)**, puis scannez le code avec le téléphone (même Wi-Fi).
 
@@ -126,6 +128,7 @@ installé, **sans rien y injecter** :
 
 | Outil | Fournit | Réglage |
 |---|---|---|
+| **Intel PresentMon** (module FPS) | FPS, 1 % low, 0,1 % low, **sans injection** | `install.ps1 -Fps`, puis reconnexion à Windows |
 | **MSI Afterburner** | Températures CPU/GPU, GPU complet, FPS (avec RTSS) | Rien : lu automatiquement |
 | **HWiNFO** | Température et consommation CPU | *Settings → Shared Memory Support* |
 | Pilote NVIDIA | GPU NVIDIA complet (NVML) | Rien |
@@ -190,7 +193,7 @@ entre votre PC et votre écran, sur votre réseau local.
 | 4 | Média SMTC, boutons Stream Deck, 228 icônes | ✅ |
 | 5 | Éditeur HUD, templates JSON | ✅ |
 | 6 | QR Code, barre des tâches, installateur, pare-feu, documentation | ✅ |
-| 7 | FPS et 1 % low via PresentMon (optionnel) | ⏳ |
+| 7 | FPS et 1 % low via PresentMon (optionnel) | ✅ |
 | — | Audit de sécurité complet | ⏳ |
 
 ## Licence

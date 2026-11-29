@@ -32,8 +32,27 @@ PulseDeck est conçu pour tourner pendant que vous jouez à des jeux protégés 
   compatibilité dépend d'eux, pas de PulseDeck. Sans eux, PulseDeck fonctionne avec les seules API
   Windows (sans température CPU).
 - **RTSS** (fourni avec Afterburner) injecte une DLL dans les jeux pour mesurer les FPS. PulseDeck
-  affiche les FPS d'Afterburner seulement si RTSS est actif, et ne l'active jamais. Pour des FPS sans
-  injection, voir le module PresentMon (jalon 7, ETW).
+  affiche les FPS d'Afterburner seulement si RTSS est actif, et ne l'active jamais. Pour des FPS
+  **sans injection**, utilisez le module PresentMon (ci-dessous).
+
+## Module FPS : Intel PresentMon (optionnel)
+
+PresentMon est l'outil officiel d'Intel (licence MIT, binaire signé par Intel). Il mesure les FPS en
+lisant les **événements ETW** que Windows émet à chaque image présentée (DXGI, DxgKrnl). Il
+n'injecte rien dans les jeux et ne lit pas leur mémoire : c'est la méthode employée par les outils
+de mesure de performance grand public.
+
+- Installation : `install.ps1 -Fps` ou `scripts\fps-setup.ps1`. Le script télécharge la version
+  figée depuis GitHub, vérifie l'empreinte SHA-256 et la signature Intel, puis ajoute votre compte au
+  groupe Windows « Utilisateurs du journal de performances ». C'est le droit nécessaire pour lire les
+  événements ETW sans être administrateur. Il prend effet après une reconnexion à Windows.
+- Lancé **uniquement** si le module est activé, qu'un écran affiche un widget FPS et qu'Afterburner
+  ne fournit pas déjà les FPS. Arrêté 5 secondes après la fermeture du widget (session ETW fermée
+  proprement, processus lié à PulseDeck par un « job » Windows).
+- Cible : l'application au premier plan si elle affiche des images, sinon la plus active.
+- FPS moyen sur 1 s, 1 % low et 0,1 % low (99e et 99,9e centiles des temps d'image sur 10 s).
+- Retirer le droit ETW : `Remove-LocalGroupMember -SID S-1-5-32-559 -Member $env:USERNAME`
+  (PowerShell administrateur).
 - **SendInput** : certains jeux en plein écran, ou lancés en administrateur, ignorent les touches
   simulées (protection UIPI de Windows). Les boutons micro, volume et média n'en dépendent pas : ils
   passent par les API audio et média de Windows.

@@ -22,7 +22,9 @@ param(
     [switch] $Firewall,
     [switch] $NoFirewall,
     [switch] $NoShortcut,
-    [switch] $NoLaunch
+    [switch] $NoLaunch,
+    [switch] $Fps,
+    [switch] $NoFps
 )
 $ErrorActionPreference = 'Stop'
 function Step($msg) { Write-Host "`n▸ $msg" -ForegroundColor Cyan }
@@ -110,6 +112,7 @@ $scripts = Join-Path $PSScriptRoot 'scripts'
 if (Test-Path $scripts) {
     New-Item -ItemType Directory -Force (Join-Path $InstallDir 'scripts') | Out-Null
     Copy-Item (Join-Path $scripts 'firewall-*.ps1') (Join-Path $InstallDir 'scripts') -Force
+    Copy-Item (Join-Path $scripts 'fps-setup.ps1') (Join-Path $InstallDir 'scripts') -Force
 }
 # Fichiers téléchargés : retire la marque « provenant d'Internet » (SmartScreen)
 Get-ChildItem $InstallDir -Recurse -File | Unblock-File -ErrorAction SilentlyContinue
@@ -144,6 +147,17 @@ if ($wantFirewall) {
 } else {
     Write-Host "  Pare-feu non configuré : au premier lancement, Windows vous proposera d'autoriser PulseDeck." -ForegroundColor Yellow
     Write-Host "  Cochez UNIQUEMENT « Réseaux privés »." -ForegroundColor Yellow
+}
+
+# ------------------------------------------------------------- module FPS
+$pmExe = Join-Path $InstallDir 'vendor\presentmon\PresentMon.exe'
+if (Test-Path $pmExe) {
+    Ok "Module FPS (PresentMon) déjà installé"
+} else {
+    $wantFps = $Fps -or (-not $NoFps -and (Ask "Installer le module FPS optionnel (Intel PresentMon, sans injection, ~1 Mo) ?"))
+    if ($wantFps) {
+        & (Join-Path $InstallDir 'scripts\fps-setup.ps1') -TargetDir (Split-Path $pmExe)
+    }
 }
 
 # ---------------------------------------------------------------- lancement

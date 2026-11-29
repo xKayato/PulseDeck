@@ -36,7 +36,7 @@ namespace PulseDeck.Sensors
         public sealed class Fps
         {
             public double? Avg, Low1, Low01, FrameTimeMs;
-            public string Src;
+            public string Src, App;
         }
 
         public readonly Cpu CpuData = new Cpu();
@@ -44,6 +44,8 @@ namespace PulseDeck.Sensors
         public readonly List<Gpu> Gpus;
         public readonly Fps FpsData = new Fps();
         public string SelectedGpuId;
+        /// <summary>Un écran affiche des FPS (sinon le module PresentMon reste arrêté).</summary>
+        public bool FpsWanted;
 
         public SensorFrame(IEnumerable<GpuDevice> devices)
         {
@@ -131,6 +133,7 @@ namespace PulseDeck.Sensors
                     ["low01"] = R(FpsData.Low01, 0),
                     ["frametime_ms"] = R(FpsData.FrameTimeMs, 2),
                     ["src"] = FpsData.Src,
+                    ["app"] = FpsData.App,
                 },
             };
         }

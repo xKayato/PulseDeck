@@ -18,8 +18,10 @@ figurent dans le même fichier `LICENSE`.
 
 ## Composants à venir
 
-PresentMon (MIT, jalon 7) ne sera pas redistribué : l'installateur le téléchargera à la demande
-depuis ses releases officielles.
+**Intel PresentMon 2.6.0** (MIT, Copyright (C) 2017-2024 Intel Corporation) n'est pas redistribué
+dans le dépôt ni dans l'archive. `scripts/fps-setup.ps1` le télécharge à la demande depuis
+https://github.com/GameTechDev/PresentMon/releases, vérifie son empreinte SHA-256 et sa signature
+Intel, et place sa licence (`LICENSE.txt`) à côté de l'exécutable.
 
 Le QR Code d'appairage est produit par un encodeur écrit pour PulseDeck (licence MIT du projet),
 sans bibliothèque tierce.
