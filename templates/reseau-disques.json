@@ -1,0 +1,144 @@
+{
+  "$schema": "pulsedeck/template-v1",
+  "name": "Réseau & disques",
+  "version": 1,
+  "theme": "dark",
+  "orientation": "landscape",
+  "grid": {
+    "columns": 12,
+    "rows": 6
+  },
+  "widgets": [
+    {
+      "id": "down",
+      "type": "value",
+      "x": 0,
+      "y": 0,
+      "w": 3,
+      "h": 1,
+      "options": {
+        "metric": "net.down",
+        "label": "Réception",
+        "color": "#2ecc9a"
+      }
+    },
+    {
+      "id": "up",
+      "type": "value",
+      "x": 3,
+      "y": 0,
+      "w": 3,
+      "h": 1,
+      "options": {
+        "metric": "net.up",
+        "label": "Envoi",
+        "color": "#4f8cff"
+      }
+    },
+    {
+      "id": "ping",
+      "type": "value",
+      "x": 6,
+      "y": 0,
+      "w": 3,
+      "h": 1,
+      "options": {
+        "metric": "net.ping",
+        "label": "Ping"
+      }
+    },
+    {
+      "id": "disk",
+      "type": "value",
+      "x": 9,
+      "y": 0,
+      "w": 3,
+      "h": 1,
+      "options": {
+        "metric": "disk.active",
+        "label": "Activité disques"
+      }
+    },
+    {
+      "id": "net-chart",
+      "type": "chart",
+      "x": 0,
+      "y": 1,
+      "w": 6,
+      "h": 3,
+      "options": {
+        "label": "Réseau (Mo/s)",
+        "metrics": [
+          "net.down",
+          "net.up"
+        ],
+        "window": 300
+      }
+    },
+    {
+      "id": "disk-chart",
+      "type": "chart",
+      "x": 6,
+      "y": 1,
+      "w": 6,
+      "h": 3,
+      "options": {
+        "label": "Disques (Mo/s)",
+        "metrics": [
+          "disk.read",
+          "disk.write"
+        ],
+        "window": 300
+      }
+    },
+    {
+      "id": "c",
+      "type": "gauge",
+      "x": 0,
+      "y": 4,
+      "w": 3,
+      "h": 2,
+      "options": {
+        "metric": "drive.C.pct",
+        "label": "Disque C:"
+      }
+    },
+    {
+      "id": "c-free",
+      "type": "value",
+      "x": 3,
+      "y": 4,
+      "w": 3,
+      "h": 1,
+      "options": {
+        "metric": "drive.C.free",
+        "label": "C: libre"
+      }
+    },
+    {
+      "id": "uptime",
+      "type": "value",
+      "x": 3,
+      "y": 5,
+      "w": 3,
+      "h": 1,
+      "options": {
+        "metric": "sys.uptime",
+        "label": "Allumé depuis"
+      }
+    },
+    {
+      "id": "top-disk",
+      "type": "htop",
+      "x": 6,
+      "y": 4,
+      "w": 6,
+      "h": 2,
+      "options": {
+        "label": "Qui utilise le disque ?",
+        "count": 4,
+        "sortBy": "disk"
+      }
+    }
+  ]
+}

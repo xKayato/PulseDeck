@@ -1,0 +1,87 @@
+{
+  "$schema": "pulsedeck/template-v1",
+  "name": "Horloge de chevet",
+  "version": 1,
+  "theme": "oled",
+  "orientation": "any",
+  "grid": {
+    "columns": 4,
+    "rows": 3
+  },
+  "widgets": [
+    {
+      "id": "clock",
+      "type": "clock",
+      "x": 0,
+      "y": 0,
+      "w": 4,
+      "h": 2,
+      "options": {
+        "date": true,
+        "seconds": false
+      }
+    },
+    {
+      "id": "prev",
+      "type": "button",
+      "x": 0,
+      "y": 2,
+      "w": 1,
+      "h": 1,
+      "options": {
+        "label": "",
+        "icon": "skip-back",
+        "action": {
+          "kind": "media.prev"
+        }
+      }
+    },
+    {
+      "id": "play",
+      "type": "button",
+      "x": 1,
+      "y": 2,
+      "w": 1,
+      "h": 1,
+      "options": {
+        "label": "",
+        "icon": "play",
+        "action": {
+          "kind": "media.play_pause"
+        },
+        "color": "#4f8cff"
+      }
+    },
+    {
+      "id": "next",
+      "type": "button",
+      "x": 2,
+      "y": 2,
+      "w": 1,
+      "h": 1,
+      "options": {
+        "label": "",
+        "icon": "skip-forward",
+        "action": {
+          "kind": "media.next"
+        }
+      }
+    },
+    {
+      "id": "mute",
+      "type": "button",
+      "x": 3,
+      "y": 2,
+      "w": 1,
+      "h": 1,
+      "options": {
+        "label": "",
+        "icon": "volume-x",
+        "action": {
+          "kind": "audio.master_mute"
+        },
+        "color": "#ffb547"
+      }
+    }
+  ]
+}

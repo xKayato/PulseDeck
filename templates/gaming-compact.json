@@ -1,0 +1,119 @@
+{
+  "$schema": "pulsedeck/template-v1",
+  "name": "Gaming compact",
+  "version": 1,
+  "theme": "cyberpunk",
+  "orientation": "landscape",
+  "grid": {
+    "columns": 6,
+    "rows": 4
+  },
+  "widgets": [
+    {
+      "id": "fps",
+      "type": "fps",
+      "x": 0,
+      "y": 0,
+      "w": 2,
+      "h": 2,
+      "options": {}
+    },
+    {
+      "id": "cpu-temp",
+      "type": "gauge",
+      "x": 2,
+      "y": 0,
+      "w": 2,
+      "h": 2,
+      "options": {
+        "metric": "cpu.temp",
+        "label": "CPU"
+      }
+    },
+    {
+      "id": "gpu-temp",
+      "type": "gauge",
+      "x": 4,
+      "y": 0,
+      "w": 2,
+      "h": 2,
+      "options": {
+        "metric": "gpu.temp",
+        "label": "GPU"
+      }
+    },
+    {
+      "id": "gpu-load",
+      "type": "value",
+      "x": 0,
+      "y": 2,
+      "w": 2,
+      "h": 1,
+      "options": {
+        "metric": "gpu.load",
+        "label": "GPU"
+      }
+    },
+    {
+      "id": "cpu-load",
+      "type": "value",
+      "x": 2,
+      "y": 2,
+      "w": 2,
+      "h": 1,
+      "options": {
+        "metric": "cpu.load",
+        "label": "CPU"
+      }
+    },
+    {
+      "id": "vram",
+      "type": "value",
+      "x": 4,
+      "y": 2,
+      "w": 2,
+      "h": 1,
+      "options": {
+        "metric": "vram.pct",
+        "label": "VRAM"
+      }
+    },
+    {
+      "id": "frametime",
+      "type": "value",
+      "x": 0,
+      "y": 3,
+      "w": 2,
+      "h": 1,
+      "options": {
+        "metric": "fps.frametime",
+        "label": "Frametime",
+        "digits": 1
+      }
+    },
+    {
+      "id": "ping",
+      "type": "value",
+      "x": 2,
+      "y": 3,
+      "w": 2,
+      "h": 1,
+      "options": {
+        "metric": "net.ping",
+        "label": "Ping"
+      }
+    },
+    {
+      "id": "ram",
+      "type": "value",
+      "x": 4,
+      "y": 3,
+      "w": 2,
+      "h": 1,
+      "options": {
+        "metric": "ram.pct",
+        "label": "RAM"
+      }
+    }
+  ]
+}

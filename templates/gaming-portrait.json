@@ -1,0 +1,120 @@
+{
+  "$schema": "pulsedeck/template-v1",
+  "name": "Gaming portrait",
+  "version": 1,
+  "theme": "dark",
+  "orientation": "portrait",
+  "grid": {
+    "columns": 6,
+    "rows": 10
+  },
+  "widgets": [
+    {
+      "id": "fps",
+      "type": "fps",
+      "x": 0,
+      "y": 0,
+      "w": 6,
+      "h": 3,
+      "options": {}
+    },
+    {
+      "id": "cpu-temp",
+      "type": "gauge",
+      "x": 0,
+      "y": 3,
+      "w": 3,
+      "h": 3,
+      "options": {
+        "metric": "cpu.temp",
+        "label": "CPU"
+      }
+    },
+    {
+      "id": "gpu-temp",
+      "type": "gauge",
+      "x": 3,
+      "y": 3,
+      "w": 3,
+      "h": 3,
+      "options": {
+        "metric": "gpu.temp",
+        "label": "GPU"
+      }
+    },
+    {
+      "id": "chart",
+      "type": "chart",
+      "x": 0,
+      "y": 6,
+      "w": 6,
+      "h": 2,
+      "options": {
+        "label": "FPS et charge GPU",
+        "metrics": [
+          "fps.avg",
+          "gpu.load"
+        ],
+        "window": 120
+      }
+    },
+    {
+      "id": "ping",
+      "type": "value",
+      "x": 0,
+      "y": 8,
+      "w": 3,
+      "h": 1,
+      "options": {
+        "metric": "net.ping",
+        "label": "Ping"
+      }
+    },
+    {
+      "id": "frametime",
+      "type": "value",
+      "x": 3,
+      "y": 8,
+      "w": 3,
+      "h": 1,
+      "options": {
+        "metric": "fps.frametime",
+        "label": "Frametime",
+        "digits": 1
+      }
+    },
+    {
+      "id": "mic",
+      "type": "button",
+      "x": 0,
+      "y": 9,
+      "w": 3,
+      "h": 1,
+      "options": {
+        "label": "Micro",
+        "icon": "mic",
+        "action": {
+          "kind": "audio.mic_toggle"
+        },
+        "color": "#2ecc9a"
+      }
+    },
+    {
+      "id": "dc",
+      "type": "button",
+      "x": 3,
+      "y": 9,
+      "w": 3,
+      "h": 1,
+      "options": {
+        "label": "Discord",
+        "icon": "headphones",
+        "action": {
+          "kind": "discord.toggle_deafen"
+        },
+        "color": "#b06bff",
+        "labelActive": "Sourd"
+      }
+    }
+  ]
+}

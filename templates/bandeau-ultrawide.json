@@ -1,0 +1,122 @@
+{
+  "$schema": "pulsedeck/template-v1",
+  "name": "Bandeau 2e écran",
+  "version": 1,
+  "theme": "neon",
+  "orientation": "landscape",
+  "grid": {
+    "columns": 24,
+    "rows": 4
+  },
+  "widgets": [
+    {
+      "id": "cpu-load",
+      "type": "gauge",
+      "x": 0,
+      "y": 0,
+      "w": 3,
+      "h": 4,
+      "options": {
+        "metric": "cpu.load",
+        "label": "CPU"
+      }
+    },
+    {
+      "id": "cpu-temp",
+      "type": "gauge",
+      "x": 3,
+      "y": 0,
+      "w": 3,
+      "h": 4,
+      "options": {
+        "metric": "cpu.temp",
+        "label": "CPU °C"
+      }
+    },
+    {
+      "id": "gpu-load",
+      "type": "gauge",
+      "x": 6,
+      "y": 0,
+      "w": 3,
+      "h": 4,
+      "options": {
+        "metric": "gpu.load",
+        "label": "GPU"
+      }
+    },
+    {
+      "id": "gpu-temp",
+      "type": "gauge",
+      "x": 9,
+      "y": 0,
+      "w": 3,
+      "h": 4,
+      "options": {
+        "metric": "gpu.temp",
+        "label": "GPU °C"
+      }
+    },
+    {
+      "id": "fps",
+      "type": "fps",
+      "x": 12,
+      "y": 0,
+      "w": 3,
+      "h": 4,
+      "options": {}
+    },
+    {
+      "id": "chart",
+      "type": "chart",
+      "x": 15,
+      "y": 0,
+      "w": 6,
+      "h": 4,
+      "options": {
+        "label": "Charge",
+        "metrics": [
+          "cpu.load",
+          "gpu.load",
+          "ram.pct"
+        ],
+        "window": 120
+      }
+    },
+    {
+      "id": "clock",
+      "type": "clock",
+      "x": 21,
+      "y": 0,
+      "w": 3,
+      "h": 2,
+      "options": {
+        "date": false
+      }
+    },
+    {
+      "id": "ram",
+      "type": "value",
+      "x": 21,
+      "y": 2,
+      "w": 3,
+      "h": 1,
+      "options": {
+        "metric": "ram.pct",
+        "label": "RAM"
+      }
+    },
+    {
+      "id": "ping",
+      "type": "value",
+      "x": 21,
+      "y": 3,
+      "w": 3,
+      "h": 1,
+      "options": {
+        "metric": "net.ping",
+        "label": "Ping"
+      }
+    }
+  ]
+}

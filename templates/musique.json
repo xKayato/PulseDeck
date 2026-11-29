@@ -1,0 +1,83 @@
+{
+  "$schema": "pulsedeck/template-v1",
+  "name": "Musique & audio",
+  "version": 1,
+  "theme": "light",
+  "orientation": "landscape",
+  "grid": {
+    "columns": 12,
+    "rows": 6
+  },
+  "widgets": [
+    {
+      "id": "media",
+      "type": "media",
+      "x": 0,
+      "y": 0,
+      "w": 7,
+      "h": 4,
+      "options": {
+        "showVolume": true
+      }
+    },
+    {
+      "id": "mixer",
+      "type": "mixer",
+      "x": 7,
+      "y": 0,
+      "w": 5,
+      "h": 6,
+      "options": {
+        "showOutput": true,
+        "activeOnly": false,
+        "label": "Mélangeur"
+      }
+    },
+    {
+      "id": "prev",
+      "type": "button",
+      "x": 0,
+      "y": 4,
+      "w": 2,
+      "h": 2,
+      "options": {
+        "label": "Précédent",
+        "icon": "skip-back",
+        "action": {
+          "kind": "media.prev"
+        }
+      }
+    },
+    {
+      "id": "play",
+      "type": "button",
+      "x": 2,
+      "y": 4,
+      "w": 3,
+      "h": 2,
+      "options": {
+        "label": "Lecture / pause",
+        "icon": "play",
+        "action": {
+          "kind": "media.play_pause"
+        },
+        "color": "#4f8cff"
+      }
+    },
+    {
+      "id": "next",
+      "type": "button",
+      "x": 5,
+      "y": 4,
+      "w": 2,
+      "h": 2,
+      "options": {
+        "label": "Suivant",
+        "icon": "skip-forward",
+        "action": {
+          "kind": "media.next"
+        }
+      }
+    }
+  ]
+}

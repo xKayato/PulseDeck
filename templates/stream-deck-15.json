@@ -1,0 +1,275 @@
+{
+  "$schema": "pulsedeck/template-v1",
+  "name": "Stream Deck 15 touches",
+  "version": 1,
+  "theme": "oled",
+  "orientation": "landscape",
+  "grid": {
+    "columns": 5,
+    "rows": 3
+  },
+  "widgets": [
+    {
+      "id": "mic",
+      "type": "button",
+      "x": 0,
+      "y": 0,
+      "w": 1,
+      "h": 1,
+      "options": {
+        "label": "Micro",
+        "icon": "mic",
+        "action": {
+          "kind": "audio.mic_toggle"
+        },
+        "color": "#2ecc9a"
+      }
+    },
+    {
+      "id": "mute",
+      "type": "button",
+      "x": 1,
+      "y": 0,
+      "w": 1,
+      "h": 1,
+      "options": {
+        "label": "Sourdine",
+        "icon": "volume-x",
+        "action": {
+          "kind": "audio.master_mute"
+        },
+        "color": "#ffb547"
+      }
+    },
+    {
+      "id": "vol-down",
+      "type": "button",
+      "x": 2,
+      "y": 0,
+      "w": 1,
+      "h": 1,
+      "options": {
+        "label": "Volume -",
+        "icon": "volume-1",
+        "action": {
+          "kind": "audio.master_volume",
+          "delta": -5
+        }
+      }
+    },
+    {
+      "id": "vol-up",
+      "type": "button",
+      "x": 3,
+      "y": 0,
+      "w": 1,
+      "h": 1,
+      "options": {
+        "label": "Volume +",
+        "icon": "volume-2",
+        "action": {
+          "kind": "audio.master_volume",
+          "delta": 5
+        }
+      }
+    },
+    {
+      "id": "dc-deaf",
+      "type": "button",
+      "x": 4,
+      "y": 0,
+      "w": 1,
+      "h": 1,
+      "options": {
+        "label": "Discord",
+        "icon": "headphones",
+        "action": {
+          "kind": "discord.toggle_deafen"
+        },
+        "color": "#b06bff",
+        "labelActive": "Sourd"
+      }
+    },
+    {
+      "id": "prev",
+      "type": "button",
+      "x": 0,
+      "y": 1,
+      "w": 1,
+      "h": 1,
+      "options": {
+        "label": "Précédent",
+        "icon": "skip-back",
+        "action": {
+          "kind": "media.prev"
+        }
+      }
+    },
+    {
+      "id": "play",
+      "type": "button",
+      "x": 1,
+      "y": 1,
+      "w": 1,
+      "h": 1,
+      "options": {
+        "label": "Lecture",
+        "icon": "play",
+        "action": {
+          "kind": "media.play_pause"
+        },
+        "color": "#4f8cff"
+      }
+    },
+    {
+      "id": "next",
+      "type": "button",
+      "x": 2,
+      "y": 1,
+      "w": 1,
+      "h": 1,
+      "options": {
+        "label": "Suivant",
+        "icon": "skip-forward",
+        "action": {
+          "kind": "media.next"
+        }
+      }
+    },
+    {
+      "id": "capture",
+      "type": "button",
+      "x": 3,
+      "y": 1,
+      "w": 1,
+      "h": 1,
+      "options": {
+        "label": "Capture",
+        "icon": "scissors",
+        "action": {
+          "kind": "keyboard.hotkey",
+          "keys": [
+            "win",
+            "shift",
+            "s"
+          ]
+        },
+        "color": "#22d3ee"
+      }
+    },
+    {
+      "id": "clip",
+      "type": "button",
+      "x": 4,
+      "y": 1,
+      "w": 1,
+      "h": 1,
+      "options": {
+        "label": "Clip",
+        "icon": "clapperboard",
+        "action": {
+          "kind": "keyboard.hotkey",
+          "keys": [
+            "alt",
+            "f10"
+          ]
+        },
+        "color": "#ff6b8b"
+      }
+    },
+    {
+      "id": "f13",
+      "type": "button",
+      "x": 0,
+      "y": 2,
+      "w": 1,
+      "h": 1,
+      "options": {
+        "label": "Touche F13",
+        "icon": "keyboard",
+        "action": {
+          "kind": "keyboard.hotkey",
+          "keys": [
+            "f13"
+          ]
+        },
+        "color": "#facc15"
+      }
+    },
+    {
+      "id": "f14",
+      "type": "button",
+      "x": 1,
+      "y": 2,
+      "w": 1,
+      "h": 1,
+      "options": {
+        "label": "Touche F14",
+        "icon": "keyboard",
+        "action": {
+          "kind": "keyboard.hotkey",
+          "keys": [
+            "f14"
+          ]
+        },
+        "color": "#facc15"
+      }
+    },
+    {
+      "id": "f15",
+      "type": "button",
+      "x": 2,
+      "y": 2,
+      "w": 1,
+      "h": 1,
+      "options": {
+        "label": "Touche F15",
+        "icon": "keyboard",
+        "action": {
+          "kind": "keyboard.hotkey",
+          "keys": [
+            "f15"
+          ]
+        },
+        "color": "#facc15"
+      }
+    },
+    {
+      "id": "desktop",
+      "type": "button",
+      "x": 3,
+      "y": 2,
+      "w": 1,
+      "h": 1,
+      "options": {
+        "label": "Bureau",
+        "icon": "layout-grid",
+        "action": {
+          "kind": "keyboard.hotkey",
+          "keys": [
+            "win",
+            "d"
+          ]
+        },
+        "color": "#2ecc9a"
+      }
+    },
+    {
+      "id": "theme",
+      "type": "button",
+      "x": 4,
+      "y": 2,
+      "w": 1,
+      "h": 1,
+      "options": {
+        "label": "Thème",
+        "icon": "palette",
+        "action": {
+          "kind": "ui.switch_theme",
+          "theme": "next"
+        },
+        "color": "#b06bff"
+      }
+    }
+  ]
+}

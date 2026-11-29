@@ -1,0 +1,138 @@
+{
+  "$schema": "pulsedeck/template-v1",
+  "name": "Streamer (OBS)",
+  "version": 1,
+  "theme": "neon",
+  "orientation": "landscape",
+  "grid": {
+    "columns": 12,
+    "rows": 6
+  },
+  "widgets": [
+    {
+      "id": "obs",
+      "type": "obs",
+      "x": 0,
+      "y": 0,
+      "w": 6,
+      "h": 4,
+      "options": {
+        "showScenes": true,
+        "showControls": false
+      }
+    },
+    {
+      "id": "mixer",
+      "type": "mixer",
+      "x": 6,
+      "y": 0,
+      "w": 6,
+      "h": 4,
+      "options": {
+        "showOutput": true,
+        "activeOnly": false,
+        "label": "Audio du stream"
+      }
+    },
+    {
+      "id": "live",
+      "type": "button",
+      "x": 0,
+      "y": 4,
+      "w": 2,
+      "h": 2,
+      "options": {
+        "label": "Live",
+        "icon": "radio",
+        "action": {
+          "kind": "obs.stream_toggle"
+        },
+        "color": "#ff4d4f",
+        "labelActive": "EN DIRECT"
+      }
+    },
+    {
+      "id": "rec",
+      "type": "button",
+      "x": 2,
+      "y": 4,
+      "w": 2,
+      "h": 2,
+      "options": {
+        "label": "Enregistrer",
+        "icon": "circle-dot",
+        "action": {
+          "kind": "obs.record_toggle"
+        },
+        "color": "#ff6b8b",
+        "labelActive": "REC"
+      }
+    },
+    {
+      "id": "replay",
+      "type": "button",
+      "x": 4,
+      "y": 4,
+      "w": 2,
+      "h": 2,
+      "options": {
+        "label": "Clip replay",
+        "icon": "clapperboard",
+        "action": {
+          "kind": "obs.replay_save"
+        },
+        "color": "#ffb547"
+      }
+    },
+    {
+      "id": "mic",
+      "type": "button",
+      "x": 6,
+      "y": 4,
+      "w": 2,
+      "h": 2,
+      "options": {
+        "label": "Micro",
+        "icon": "mic",
+        "action": {
+          "kind": "audio.mic_toggle"
+        },
+        "color": "#2ecc9a"
+      }
+    },
+    {
+      "id": "dc-mute",
+      "type": "button",
+      "x": 8,
+      "y": 4,
+      "w": 2,
+      "h": 2,
+      "options": {
+        "label": "Discord micro",
+        "icon": "mic-vocal",
+        "action": {
+          "kind": "discord.toggle_mute"
+        },
+        "color": "#b06bff",
+        "labelActive": "Discord coupé"
+      }
+    },
+    {
+      "id": "dc-deaf",
+      "type": "button",
+      "x": 10,
+      "y": 4,
+      "w": 2,
+      "h": 2,
+      "options": {
+        "label": "Discord casque",
+        "icon": "headphones",
+        "action": {
+          "kind": "discord.toggle_deafen"
+        },
+        "color": "#4f8cff",
+        "labelActive": "Sourd"
+      }
+    }
+  ]
+}

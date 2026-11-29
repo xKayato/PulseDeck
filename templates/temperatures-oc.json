@@ -1,0 +1,137 @@
+{
+  "$schema": "pulsedeck/template-v1",
+  "name": "Températures & OC",
+  "version": 1,
+  "theme": "cyberpunk",
+  "orientation": "landscape",
+  "grid": {
+    "columns": 12,
+    "rows": 6
+  },
+  "widgets": [
+    {
+      "id": "cpu-temp",
+      "type": "gauge",
+      "x": 0,
+      "y": 0,
+      "w": 3,
+      "h": 2,
+      "options": {
+        "metric": "cpu.temp",
+        "label": "CPU"
+      }
+    },
+    {
+      "id": "gpu-temp",
+      "type": "gauge",
+      "x": 3,
+      "y": 0,
+      "w": 3,
+      "h": 2,
+      "options": {
+        "metric": "gpu.temp",
+        "label": "GPU"
+      }
+    },
+    {
+      "id": "cpu-clock",
+      "type": "value",
+      "x": 6,
+      "y": 0,
+      "w": 2,
+      "h": 1,
+      "options": {
+        "metric": "cpu.clock",
+        "label": "CPU MHz"
+      }
+    },
+    {
+      "id": "gpu-clock",
+      "type": "value",
+      "x": 8,
+      "y": 0,
+      "w": 2,
+      "h": 1,
+      "options": {
+        "metric": "gpu.clock",
+        "label": "GPU MHz"
+      }
+    },
+    {
+      "id": "mem-clock",
+      "type": "value",
+      "x": 10,
+      "y": 0,
+      "w": 2,
+      "h": 1,
+      "options": {
+        "metric": "gpu.memclock",
+        "label": "VRAM MHz"
+      }
+    },
+    {
+      "id": "cpu-power",
+      "type": "value",
+      "x": 6,
+      "y": 1,
+      "w": 2,
+      "h": 1,
+      "options": {
+        "metric": "cpu.power",
+        "label": "CPU W"
+      }
+    },
+    {
+      "id": "gpu-power",
+      "type": "value",
+      "x": 8,
+      "y": 1,
+      "w": 2,
+      "h": 1,
+      "options": {
+        "metric": "gpu.power",
+        "label": "GPU W"
+      }
+    },
+    {
+      "id": "gpu-fan",
+      "type": "value",
+      "x": 10,
+      "y": 1,
+      "w": 2,
+      "h": 1,
+      "options": {
+        "metric": "gpu.fan",
+        "label": "Ventilo GPU"
+      }
+    },
+    {
+      "id": "temps",
+      "type": "chart",
+      "x": 0,
+      "y": 2,
+      "w": 6,
+      "h": 4,
+      "options": {
+        "label": "Températures",
+        "metrics": [
+          "cpu.temp",
+          "gpu.temp"
+        ],
+        "window": 900
+      }
+    },
+    {
+      "id": "cores",
+      "type": "cores",
+      "x": 6,
+      "y": 2,
+      "w": 6,
+      "h": 4,
+      "options": {
+        "label": "Charge par cœur",
+        "numbers": true
+      }
+    }
+  ]
+}

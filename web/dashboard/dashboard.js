@@ -95,6 +95,8 @@
     grid.style.setProperty("--cols", Math.max(1, Math.min(MAX_GRID, g.columns || 12)));
     grid.style.setProperty("--rows", Math.max(1, Math.min(MAX_GRID, g.rows || 6)));
     grid.classList.toggle("dense", (g.columns || 12) > 16 || (g.rows || 6) > 9);
+    // Profil dessiné pour le portrait : affiché tel quel (sinon, en portrait, les widgets sont réempilés)
+    grid.classList.toggle("as-designed", template.orientation === "portrait");
     const colors = themeColors();
     for (const w of template.widgets || []) {
       const factory = window.Widgets[w.type] || window.Widgets.unknown;
@@ -314,7 +316,7 @@
     try {
       await (el.requestFullscreen ? el.requestFullscreen({ navigationUI: "hide" }) : el.webkitRequestFullscreen());
       const want = window.__template && window.__template.orientation;
-      if (want === "landscape" && screen.orientation && screen.orientation.lock) screen.orientation.lock("landscape").catch(() => {});
+      if ((want === "landscape" || want === "portrait") && screen.orientation && screen.orientation.lock) screen.orientation.lock(want).catch(() => {});
     } catch (_) { toast("Plein écran indisponible"); }
   }
 

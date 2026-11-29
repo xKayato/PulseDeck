@@ -72,14 +72,14 @@ body.chrome-hidden .grid { padding-top: 8px; }
 
 /* Portrait : empilement automatique sur 4 colonnes, défilement vertical */
 @media (max-aspect-ratio: 1/1) {
-  body.dash { overflow: auto; height: auto; min-height: 100dvh; }
-  .grid {
+  body.dash:not(:has(.grid.as-designed)) { overflow: auto; height: auto; min-height: 100dvh; }
+  .grid:not(.as-designed) {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     grid-template-rows: none;
     grid-auto-rows: minmax(104px, auto);
     grid-auto-flow: row dense;
   }
-  .w { grid-column: span var(--pw, 2); grid-row: span var(--ph, 1); }
+  .grid:not(.as-designed) .w { grid-column: span var(--pw, 2); grid-row: span var(--ph, 1); }
 }
 
 .w-title {

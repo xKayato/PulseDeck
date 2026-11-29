@@ -1,0 +1,151 @@
+{
+  "$schema": "pulsedeck/template-v1",
+  "name": "Tablette complète",
+  "version": 1,
+  "theme": "dark",
+  "orientation": "landscape",
+  "grid": {
+    "columns": 16,
+    "rows": 10
+  },
+  "widgets": [
+    {
+      "id": "card-cpu",
+      "type": "card",
+      "x": 0,
+      "y": 0,
+      "w": 4,
+      "h": 3,
+      "options": {
+        "kind": "cpu"
+      }
+    },
+    {
+      "id": "card-gpu",
+      "type": "card",
+      "x": 4,
+      "y": 0,
+      "w": 4,
+      "h": 3,
+      "options": {
+        "kind": "gpu"
+      }
+    },
+    {
+      "id": "card-ram",
+      "type": "card",
+      "x": 8,
+      "y": 0,
+      "w": 4,
+      "h": 3,
+      "options": {
+        "kind": "ram"
+      }
+    },
+    {
+      "id": "fps",
+      "type": "fps",
+      "x": 12,
+      "y": 0,
+      "w": 4,
+      "h": 3,
+      "options": {}
+    },
+    {
+      "id": "chart",
+      "type": "chart",
+      "x": 0,
+      "y": 3,
+      "w": 8,
+      "h": 3,
+      "options": {
+        "label": "Historique",
+        "metrics": [
+          "cpu.load",
+          "gpu.load",
+          "cpu.temp",
+          "gpu.temp"
+        ],
+        "window": 300
+      }
+    },
+    {
+      "id": "cores",
+      "type": "cores",
+      "x": 8,
+      "y": 3,
+      "w": 8,
+      "h": 3,
+      "options": {
+        "numbers": true
+      }
+    },
+    {
+      "id": "media",
+      "type": "media",
+      "x": 0,
+      "y": 6,
+      "w": 6,
+      "h": 4,
+      "options": {
+        "showVolume": true
+      }
+    },
+    {
+      "id": "mixer",
+      "type": "mixer",
+      "x": 6,
+      "y": 6,
+      "w": 5,
+      "h": 4,
+      "options": {
+        "showOutput": true,
+        "activeOnly": true
+      }
+    },
+    {
+      "id": "clock",
+      "type": "clock",
+      "x": 11,
+      "y": 6,
+      "w": 5,
+      "h": 2,
+      "options": {
+        "date": true
+      }
+    },
+    {
+      "id": "mic",
+      "type": "button",
+      "x": 11,
+      "y": 8,
+      "w": 2,
+      "h": 2,
+      "options": {
+        "label": "Micro",
+        "icon": "mic",
+        "action": {
+          "kind": "audio.mic_toggle"
+        },
+        "color": "#2ecc9a"
+      }
+    },
+    {
+      "id": "dc",
+      "type": "button",
+      "x": 13,
+      "y": 8,
+      "w": 3,
+      "h": 2,
+      "options": {
+        "label": "Discord",
+        "icon": "headphones",
+        "action": {
+          "kind": "discord.toggle_deafen"
+        },
+        "color": "#b06bff",
+        "labelActive": "Sourd"
+      }
+    }
+  ]
+}
