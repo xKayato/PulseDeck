@@ -85,6 +85,8 @@ namespace PulseDeck.Net
             Post("/api/editor/discord/forget", req => { RequireEditor(req); _app.Discord.Forget(); return HttpResponse.JsonBody(DiscordStatus()); });
             _exact["POST /api/discord"] = DiscordCommand;
             _exact["POST /api/obs"] = ObsCommand;
+            Get("/api/editor/autoprofile", req => { RequireEditor(req); return HttpResponse.JsonBody(AutoProfileStatus(true)); });
+            Post("/api/editor/autoprofile", AutoProfileSave);
             _exact["GET /api/editor/obs"] = ObsStatus;
             _exact["POST /api/editor/obs"] = ObsSave;
             Get("/api/editor/qr.svg", EditorQr);
@@ -480,6 +482,51 @@ namespace PulseDeck.Net
         }
 
         /// <summary>Depuis le widget Discord du téléphone : couper le micro / le casque.</summary>
+        // ------------------------------------------------------- profil automatique
+        private JObj AutoProfileStatus(bool withProcesses)
+        {
+            var st = new JObj
+            {
+                ["enabled"] = _app.Config.GetBool("autoprofile.enabled", false),
+                ["fallback"] = _app.Config.GetString("autoprofile.fallback", ""),
+                ["rules"] = Collectors.AutoProfileCollector.Rules(_app.Config).Cast<object>().ToList(),
+            };
+            if (withProcesses) st["processes"] = Collectors.AutoProfileCollector.WindowedProcesses().Cast<object>().ToList();
+            return st;
+        }
+
+        private static readonly System.Text.RegularExpressions.Regex ExeName =
+            new System.Text.RegularExpressions.Regex(@"^[\w .()+-]{1,60}\.exe$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+        private HttpResponse AutoProfileSave(HttpRequest req)
+        {
+            RequireEditor(req);
+            var body = req.BodyJson();
+            if (body.Get("enabled") is bool en) _app.Config.Set("autoprofile.enabled", en);
+            if (body.Get("fallback") is string fb)
+            {
+                if (fb.Length > 0 && !TemplateStore.IsValidId(fb)) throw new HttpError(400, "profil de base invalide");
+                _app.Config.Set("autoprofile.fallback", fb);
+            }
+            if (body.Get("rules") is List<object> rules)
+            {
+                var clean = new List<object>();
+                foreach (var r in rules.OfType<JObj>().Take(50))
+                {
+                    string proc = r.Str("process")?.Trim(), tpl = r.Str("template");
+                    if (proc != null && !proc.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) proc += ".exe";
+                    if (proc == null || !ExeName.IsMatch(proc)) throw new HttpError(400, $"programme invalide : {proc}");
+                    if (!TemplateStore.IsValidId(tpl)) throw new HttpError(400, $"profil invalide pour {proc}");
+                    var rule = new JObj { ["process"] = proc, ["template"] = tpl };
+                    string label = r.Str("label")?.Trim();
+                    if (!string.IsNullOrEmpty(label)) rule["label"] = label.Length > 40 ? label.Substring(0, 40) : label;
+                    clean.Add(rule);
+                }
+                _app.Config.Set("autoprofile.rules", clean);
+            }
+            return HttpResponse.JsonBody(AutoProfileStatus(false));
+        }
+
         // ------------------------------------------------------------------- OBS
         private static readonly string[] ObsCommands = { "scene", "stream_toggle", "record_toggle", "record_pause", "replay_toggle", "replay_save", "mute_toggle" };
 

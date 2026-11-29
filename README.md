@@ -33,13 +33,17 @@ installer.**
 
 | | |
 |---|---|
-| **Capteurs** | CPU (charge, température, fréquence, conso), GPU (charge, température, fréquence, VRAM, conso, ventilateur), RAM (Go, %, MT/s), FPS et 1 % low (Intel PresentMon sans injection, ou Afterburner/RTSS), heure PC |
+| **Capteurs** | CPU (charge, température, fréquence, conso, **charge par cœur**), GPU (charge, température, fréquence, fréquence mémoire, VRAM, conso, ventilateur), RAM (Go, %, MT/s), FPS, 1 % et 0,1 % low, temps de frame (Intel PresentMon sans injection, ou Afterburner/RTSS), **réseau** (débit, ping), **disques** (lecture/écriture, activité, espace par lecteur), **système** (uptime, batterie du PC, processus), **batterie du téléphone**, **n'importe quel capteur HWiNFO** (carte mère, ventilateurs, SSD…), heure PC |
 | **Sources** | API Windows, MSI Afterburner (mémoire partagée), HWiNFO (mémoire partagée), NVIDIA NVML, compteurs GPU Windows, ACPI, avec repli automatique |
 | **Courbes** | Historique 2 / 5 / 15 min à 1 Hz |
 | **Top applis** | Façon htop : X premiers par CPU, RAM ou disque, regroupés par exécutable |
 | **Auto-monitoring** | Consommation de PulseDeck et coût (ms) de chaque module, avec un interrupteur ON/OFF par module |
 | **Média** | Titre, artiste, application, pochette, progression ; lecture/pause, piste, ±10 s, volume (tous navigateurs et lecteurs : Chrome, Firefox, Zen, Edge, Spotify, VLC…) |
 | **Stream Deck** | Boutons avec 228 icônes : micro, sourdine, volume par application, média, raccourcis clavier en liste blanche, thème, profil, **macros** (jusqu'à 20 étapes avec pauses) |
+| **Mélangeur** | Volume et sourdine de chaque application, sur toutes les sorties (compatible SteelSeries Sonar, Voicemeeter…), et choix de la sortie audio (casque / enceintes) |
+| **Lanceurs** | Boutons qui ouvrent une application, un dossier ou un jeu (steam://…), depuis une liste blanche gardée sur le PC |
+| **OBS Studio** | Scènes, live, enregistrement, pause, tampon de relecture et sources audio via obs-websocket (local), avec boutons à état (rouge pendant le live) |
+| **Profil auto** | Bascule proposée vers le profil d'un jeu quand il passe au premier plan, retour au profil de base à sa fermeture ; chaque écran choisit : demander, toujours ou jamais |
 | **Discord** | Statut vocal (salon, participants, qui parle, micro/casque coupés) et boutons micro/casque Discord via l'API locale officielle (configuration unique dans l'éditeur) |
 | **Interface** | 5 thèmes (Sombre, Clair, OLED, Néon, Cyberpunk), couleur et sous-titre par widget, alertes par seuils (orange/rouge + pulsation), paysage et portrait, glisser gauche/droite pour changer de profil, plein écran, anti-veille |
 | **2e écran** | Fenêtre native plein écran sur un autre moniteur du PC (dessin Windows, sans navigateur) |
@@ -145,11 +149,13 @@ installé, **sans rien y injecter** :
 |---|---|---|
 | **Intel PresentMon** (module FPS) | FPS, 1 % low, 0,1 % low, **sans injection** | `install.ps1 -Fps`, puis reconnexion à Windows |
 | **MSI Afterburner** | Températures CPU/GPU, GPU complet, FPS (avec RTSS) | Rien : lu automatiquement |
-| **HWiNFO** | Température et consommation CPU | *Settings → Shared Memory Support* |
+| **HWiNFO** | Température et consommation CPU, et **n'importe quel capteur** à choisir dans l'éditeur (carte mère, ventilateurs, SSD, hotspot GPU…) | *Settings → Shared Memory Support* |
 | Pilote NVIDIA | GPU NVIDIA complet (NVML) | Rien |
 
 Le widget *Auto-monitoring* (profil **Diagnostic**) montre quelle source est utilisée et ce qu'elle
-coûte.
+coûte. Les capteurs réseau, disques, système et par cœur ne sont lus que si un écran les affiche.
+Le ping vise votre box par défaut ; pour mesurer un serveur Internet, renseignez
+`"sensors": { "ping_host": "1.1.1.1" }` dans `config.local.json`.
 
 ## Compiler (développeurs)
 
@@ -210,6 +216,7 @@ d'autorisation avec discord.com (voir [CREDITS.md](CREDITS.md)).
 | 5 | Éditeur HUD, templates JSON | ✅ |
 | 6 | QR Code, barre des tâches, installateur, pare-feu, documentation | ✅ |
 | 7 | FPS et 1 % low via PresentMon (optionnel) | ✅ |
+| 8 | Fenêtre native, macros, Discord, HTTPS local, nouveaux capteurs, mélangeur, lanceurs, OBS, profil auto | ✅ |
 | — | Audit de sécurité complet | ⏳ |
 
 ## Licence

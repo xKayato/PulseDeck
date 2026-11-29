@@ -20,7 +20,8 @@
     <span id="tpl-badge" class="ed-badge" hidden></span>
     <span class="ed-spacer"></span>
     <button id="btn-phone" type="button" title="Afficher le QR Code pour connecter un téléphone">📱 Connecter un téléphone</button>
-    <button id="btn-obs" type="button" title="Contrôler OBS Studio">OBS</button>
+    <button id="btn-auto" type="button" title="Changer de profil selon le jeu lancé">Profil auto</button>
+        <button id="btn-obs" type="button" title="Contrôler OBS Studio">OBS</button>
         <button id="btn-discord" type="button" title="Statut vocal et boutons Discord">Discord</button>
     <button id="btn-new" type="button">Nouveau</button>
     <button id="btn-dup" type="button">Dupliquer</button>
@@ -106,6 +107,31 @@
         <button id="dc-forget" type="button">Oublier</button>
         <span class="ed-spacer"></span>
         <button id="dc-close" type="button">Fermer</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="auto" class="ed-modal" hidden>
+    <div class="card ed-modal-card ed-launchers">
+      <h2 style="margin:0 0 6px">Profil automatique selon le jeu</h2>
+      <p class="muted ed-help">Quand un jeu de la liste passe au premier plan, PulseDeck <strong>propose</strong> son profil
+        aux écrans. Chaque téléphone choisit : demander à chaque fois, toujours accepter ou jamais (réglable dans « À propos »).
+        Le profil reste pendant tout le jeu, même en Alt+Tab ; à sa fermeture, retour au profil de base.
+        Seul le nom du programme est lu, rien n'est injecté dans le jeu.</p>
+      <label class="ed-field check"><input id="auto-enabled" type="checkbox"> Activer</label>
+      <label class="ed-field">Profil de base (jeu fermé)<select id="auto-fallback"></select></label>
+      <h3>Jeux</h3>
+      <div id="auto-rules" class="ed-ln-list"></div>
+      <div class="ed-ln-add">
+        <input id="auto-proc" list="auto-procs" type="text" maxlength="64" placeholder="Programme (ex. RocketLeague.exe)" autocomplete="off">
+        <datalist id="auto-procs"></datalist>
+        <button id="auto-add" type="button">Ajouter</button>
+      </div>
+      <p class="muted ed-help">Astuce : lancez le jeu, puis ouvrez cette fenêtre : il apparaît dans les suggestions du champ.</p>
+      <div class="ed-props-actions">
+        <button id="auto-save" type="button" class="primary">Enregistrer</button>
+        <span class="ed-spacer"></span>
+        <button id="auto-close" type="button">Fermer</button>
       </div>
     </div>
   </div>

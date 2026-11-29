@@ -346,6 +346,53 @@
   });
   $("btn-discord").addEventListener("click", openDiscord);
 
+  // ------------------------------------------------------- profil automatique
+  let autoRules = [];
+  function tplOptions(sel, value, withNone) {
+    sel.replaceChildren(...(withNone ? [h("option", { value: "", text: "(rester sur le profil du jeu)" })] : []),
+      ...state.templates.map((t) => h("option", { value: t.id, text: t.name })));
+    sel.value = value || "";
+  }
+  function renderAutoRules() {
+    $("auto-rules").replaceChildren(...(autoRules.length ? autoRules.map((r, i) => {
+      const sel = h("select");
+      tplOptions(sel, r.template, false);
+      sel.addEventListener("change", () => { r.template = sel.value; });
+      const del = h("button", { type: "button", text: "Retirer" });
+      del.addEventListener("click", () => { autoRules.splice(i, 1); renderAutoRules(); });
+      return h("div.ed-ln-item", { style: { gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr) auto" } }, h("strong", { text: r.process }), sel, del);
+    }) : [h("p.muted.ed-help", { text: "Aucun jeu pour l'instant." })]));
+  }
+  async function openAuto() {
+    try {
+      const s = await api("/api/editor/autoprofile");
+      autoRules = (s.rules || []).map((r) => Object.assign({}, r));
+      $("auto-enabled").checked = !!s.enabled;
+      tplOptions($("auto-fallback"), s.fallback, true);
+      $("auto-procs").replaceChildren(...(s.processes || []).map((p) => h("option", { value: p })));
+      renderAutoRules();
+      $("auto").hidden = false;
+    } catch (e) { toast(e.message); }
+  }
+  $("btn-auto").addEventListener("click", openAuto);
+  $("auto-close").addEventListener("click", () => { $("auto").hidden = true; });
+  $("auto-add").addEventListener("click", () => {
+    let p = $("auto-proc").value.trim();
+    if (!p) return;
+    if (!/\.exe$/i.test(p)) p += ".exe";
+    const gaming = state.templates.find((t) => /gaming/i.test(t.id)) || state.templates[0];
+    autoRules.push({ process: p, template: gaming ? gaming.id : "" });
+    $("auto-proc").value = "";
+    renderAutoRules();
+  });
+  $("auto-save").addEventListener("click", async () => {
+    try {
+      await api("/api/editor/autoprofile", { method: "POST", body: { enabled: $("auto-enabled").checked, fallback: $("auto-fallback").value, rules: autoRules } });
+      toast("Profil automatique enregistré");
+      $("auto").hidden = true;
+    } catch (e) { toast(e.message); }
+  });
+
   // -------------------------------------------------------------------- OBS
   state.obs = null;
   function showObsStatus(s) {

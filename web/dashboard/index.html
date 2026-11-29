@@ -38,6 +38,15 @@
 
   <div id="offline" class="offline" hidden>Connexion au PC perdue… reconnexion</div>
   <div id="toast" class="toast" role="status"></div>
+  <div id="autoprofile" class="autoprofile card" hidden role="dialog" aria-live="polite">
+    <p id="ap-text"></p>
+    <div class="ap-actions">
+      <button id="ap-yes" type="button" class="primary">Oui</button>
+      <button id="ap-always" type="button">Toujours</button>
+      <button id="ap-no" type="button">Non</button>
+      <button id="ap-never" type="button">Jamais</button>
+    </div>
+  </div>
 
   <!-- À propos / crédits / transparence IA -->
   <section id="about" class="center" hidden style="position:fixed;inset:0;z-index:20;background:color-mix(in srgb,var(--bg) 85%,transparent)">
@@ -51,6 +60,12 @@
       <p class="muted">Polices : celles de votre appareil (aucune police téléchargée).
         Crédits et licences des composants tiers : fichier CREDITS.md du projet.
         Les marques citées appartiennent à leurs propriétaires.</p>
+      <label style="display:flex;gap:8px;align-items:center;margin:0 0 12px">Profil automatique selon le jeu
+        <select id="ap-pref">
+          <option value="ask">Demander</option>
+          <option value="always">Toujours</option>
+          <option value="never">Jamais</option>
+        </select></label>
       <button id="about-close" type="button" class="primary">Fermer</button>
     </div>
   </section>

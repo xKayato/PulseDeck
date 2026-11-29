@@ -30,6 +30,17 @@ PulseDeck expose un serveur HTTP/WebSocket **sur le réseau local uniquement**.
   simultanées, délais d'inactivité, profondeur JSON bornée.
 - **Fichiers statiques** servis uniquement depuis `web/`, protégés contre la remontée de dossier.
 - **Dépendances** : aucune dépendance NuGet à l'exécution.
+- **Actions des boutons** : liste fermée. Le téléphone n'envoie jamais d'action : il désigne un bouton
+  (profil + identifiant) et le PC exécute l'action enregistrée dans le profil.
+- **Lancement d'applications** : seule action qui ouvre un programme. La cible (programme `.exe`,
+  raccourci `.lnk`/`.url`, dossier, ou adresse `steam://`, `https://`… d'une liste de schémas autorisés)
+  est choisie dans l'éditeur local et gardée dans la config du PC ; le bouton ne contient qu'un
+  identifiant. Scripts (`.bat`, `.cmd`, `.ps1`, `.vbs`, `.js`…), partages réseau et schémas `file:`,
+  `javascript:`… sont refusés ; la cible est revalidée à chaque lancement. Les chemins ne sont jamais
+  renvoyés aux téléphones.
+- **OBS** : connexion uniquement à `127.0.0.1` (obs-websocket), mot de passe gardé sur le PC.
+- **Profil automatique** : désactivé par défaut ; lit seulement le nom du programme au premier plan
+  (aucun accès au jeu) et ne fait que proposer un profil, chaque écran décide.
 
 ## Limites connues
 

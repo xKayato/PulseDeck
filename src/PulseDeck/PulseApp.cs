@@ -52,6 +52,7 @@ namespace PulseDeck
             Scheduler.Register(new DiscordCollector(this, Discord));
             Obs = new global::PulseDeck.Obs.ObsClient(config);
             Scheduler.Register(new ObsCollector(this, Obs));
+            Scheduler.Register(new AutoProfileCollector(this));
             Scheduler.Register(new SelfMonCollector(this));
             Launchers = new Actions.Launchers(config);
             Actions = new Actions.ActionRunner(this);

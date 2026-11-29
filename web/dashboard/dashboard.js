@@ -129,7 +129,9 @@
   function num(v, d) { return Number.isFinite(v) ? Math.max(0, Math.round(v)) : d; }
 
   function topicsNeeded() {
+    // « autoprofile » : suggestion de profil selon le jeu (rien n'est envoyé si la fonction est coupée sur le PC)
     const set = new Set(["templates"]);
+    if (store.get("autoprofile") !== "never") set.add("autoprofile");
     widgets.forEach((w) => (w.topics || []).forEach((t) => set.add(t)));
     return set;
   }
@@ -344,6 +346,31 @@
         }
       });
     }
+    // Profil automatique : PROPOSÉ par le PC, accepté ou non par cet écran
+    let apPending = null;
+    const apHide = () => { $("autoprofile").hidden = true; apPending = null; };
+    const apName = (id) => ((templates || []).find((t) => t.id === id) || {}).name || id;
+    client.on("autoprofile", (d) => {
+      if (!d || !d.enabled || !d.template || (current && d.template === current.id)) { apHide(); return; }
+      const pref = store.get("autoprofile") || "ask";
+      if (pref === "never") return;
+      if (pref === "always") {
+        switchTo(d.template).then(() => toast(d.game ? `${d.game} : profil « ${apName(d.template)} »` : `Profil « ${apName(d.template)} »`));
+        return;
+      }
+      apPending = d.template;
+      $("ap-text").textContent = (d.game
+        ? `${d.game} est lancé. Passer au profil « ${apName(d.template)} » ?`
+        : `Jeu fermé. Revenir au profil « ${apName(d.template)} » ?`);
+      $("autoprofile").hidden = false;
+    });
+    $("ap-yes").onclick = () => { if (apPending) switchTo(apPending); apHide(); };
+    $("ap-always").onclick = () => { store.set("autoprofile", "always"); $("ap-pref").value = "always"; if (apPending) switchTo(apPending); apHide(); };
+    $("ap-no").onclick = apHide;
+    $("ap-never").onclick = () => { store.set("autoprofile", "never"); $("ap-pref").value = "never"; apHide(); syncSubscriptions(); toast("Profil automatique désactivé sur cet écran"); };
+    $("ap-pref").value = store.get("autoprofile") || "ask";
+    $("ap-pref").onchange = () => { store.set("autoprofile", $("ap-pref").value); syncSubscriptions(); };
+
     // Profil modifié depuis l'éditeur du PC : rafraîchi en place
     client.on("templates", (d) => {
       if (d && current && d.changed === current.id) {
