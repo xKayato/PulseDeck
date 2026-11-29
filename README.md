@@ -42,6 +42,7 @@ installer.**
 | **Stream Deck** | Boutons avec 228 icônes : micro, sourdine, volume par application, média, raccourcis clavier en liste blanche, thème, profil, **macros** (jusqu'à 20 étapes avec pauses) |
 | **Discord** | Statut vocal (salon, participants, qui parle, micro/casque coupés) et boutons micro/casque Discord via l'API locale officielle (configuration unique dans l'éditeur) |
 | **Interface** | 5 thèmes (Sombre, Clair, OLED, Néon, Cyberpunk), couleur et sous-titre par widget, alertes par seuils (orange/rouge + pulsation), paysage et portrait, glisser gauche/droite pour changer de profil, plein écran, anti-veille |
+| **2e écran** | Fenêtre native plein écran sur un autre moniteur du PC (dessin Windows, sans navigateur) |
 | **Éditeur HUD** | Grille drag & drop jusqu'à 48 × 48 cases, propriétés, profils JSON (import/export), aperçu en direct, **coût mesuré de chaque widget avant de l'ajouter** |
 
 ## Installation
@@ -93,6 +94,19 @@ connexion → **Type de profil réseau : Privé**. Détails dans [docs/firewall.
 | Démarrer avec Windows | Raccourci dans le dossier Démarrage |
 | Sécurité → Nouveau PIN et token… | Révoque tous les écrans appairés |
 | À propos | Version, licence, transparence IA |
+
+### Sur un 2e écran du PC (fenêtre native)
+
+Clic droit sur l'icône → **Écran secondaire (fenêtre native)** → choisissez l'écran. PulseDeck
+affiche le profil en plein écran sur ce moniteur, **dessiné directement par Windows (GDI+), sans
+navigateur**. Environ 10 ms de dessin par seconde au maximum (moins de 1 % d'un cœur), aucun
+processus supplémentaire, aucune connexion réseau : les données passent en interne.
+
+- mêmes profils, thèmes, couleurs, seuils d'alerte et icônes que le dashboard web ;
+- boutons, macros, commandes média et Discord cliquables (souris ou écran tactile) ;
+- **← / →** ou glisser horizontalement pour changer de profil, **Échap** pour fermer ;
+- clic droit : profil, thème, « toujours au premier plan » ;
+- option **Rouvrir au démarrage** dans le menu de la barre des tâches.
 
 ### Sur le téléphone
 

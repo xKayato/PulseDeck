@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
@@ -36,6 +37,10 @@ namespace PulseDeck.Tray
             menu.Items.Add(editor);
             menu.Items.Add("Connecter un téléphone (QR Code)…", null, (s, e) => ShowPairing());
             menu.Items.Add("Ouvrir le dashboard sur ce PC", null, (s, e) => OpenUrl(_app.LocalUrl("/dashboard")));
+            var native = new ToolStripMenuItem("Écran secondaire (fenêtre native)");
+            native.DropDownOpening += (s, e) => FillNativeMenu(native);
+            native.DropDownItems.Add("…");
+            menu.Items.Add(native);
             menu.Items.Add(new ToolStripSeparator());
             _pauseItem = new ToolStripMenuItem("Mettre en pause", null, (s, e) => TogglePause());
             menu.Items.Add(_pauseItem);
@@ -62,12 +67,62 @@ namespace PulseDeck.Tray
             _icon.BalloonTipClicked += (s, e) => ShowPairing();
             _app.Hub.ClientsChanged += n => _ui.Post(_ => UpdateTooltip(n), null);
 
+            RestoreDeck();
+
             if (!_app.Config.GetBool("ui.first_run_done", false))
             {
                 _icon.ShowBalloonTip(8000, "PulseDeck est prêt",
                     "Cliquez ici pour afficher le QR Code et connecter votre téléphone.", ToolTipIcon.Info);
                 _app.Config.Set("ui.first_run_done", true);
             }
+        }
+
+        // ------------------------------------------------------- fenêtre native (2e écran)
+        private NativeDeck.DeckForm _deck;
+
+        private void FillNativeMenu(ToolStripMenuItem root)
+        {
+            root.DropDownItems.Clear();
+            string current = _deck != null && !_deck.IsDisposed ? _app.Config.GetString("native.screen", "") : null;
+            int n = 1;
+            foreach (var sc in Screen.AllScreens)
+            {
+                var screen = sc;
+                string label = $"Écran {n++} — {sc.Bounds.Width}×{sc.Bounds.Height}" + (sc.Primary ? " (principal)" : "");
+                root.DropDownItems.Add(new ToolStripMenuItem(label, null, (s, e) => OpenDeck(screen)) { Checked = current == sc.DeviceName });
+            }
+            root.DropDownItems.Add(new ToolStripSeparator());
+            var close = new ToolStripMenuItem("Fermer la fenêtre native", null, (s, e) => CloseDeck()) { Enabled = current != null };
+            root.DropDownItems.Add(close);
+            root.DropDownItems.Add(new ToolStripMenuItem("Rouvrir au démarrage", null, (s, e) =>
+                _app.Config.Set("native.open", !_app.Config.GetBool("native.open", false)))
+            { Checked = _app.Config.GetBool("native.open", false) });
+        }
+
+        private void OpenDeck(Screen screen)
+        {
+            CloseDeck(remember: false);
+            _app.Config.Set("native.screen", screen.DeviceName);
+            _deck = new NativeDeck.DeckForm(_app, screen, _app.Config.GetString("native.template", null));
+            _deck.FormClosed += (s, e) => { if (ReferenceEquals(s, _deck)) _deck = null; };
+            _deck.Show();
+            _app.Config.Set("native.open", true);
+        }
+
+        private void CloseDeck(bool remember = true)
+        {
+            if (_deck != null && !_deck.IsDisposed) _deck.Close();
+            _deck = null;
+            if (remember) _app.Config.Set("native.open", false);
+        }
+
+        /// <summary>Au démarrage : rouvre la fenêtre native sur le même écran si demandé.</summary>
+        private void RestoreDeck()
+        {
+            if (!_app.Config.GetBool("native.open", false)) return;
+            string name = _app.Config.GetString("native.screen", "");
+            var screen = Screen.AllScreens.FirstOrDefault(s => s.DeviceName == name);
+            if (screen != null) OpenDeck(screen);
         }
 
         private void UpdateTooltip(int clients)
@@ -145,6 +200,7 @@ namespace PulseDeck.Tray
         protected override void ExitThreadCore()
         {
             _pairing?.Close();
+            if (_deck != null && !_deck.IsDisposed) _deck.Close(); // l'option « rouvrir au démarrage » est conservée
             _icon.Visible = false;
             _icon.Dispose();
             base.ExitThreadCore();

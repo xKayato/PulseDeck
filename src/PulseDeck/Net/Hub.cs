@@ -29,7 +29,7 @@ namespace PulseDeck.Net
 
         public Hub(PulseApp app) { _app = app; }
 
-        public int ClientCount { get { lock (_gate) return _clients.Count; } }
+        public int ClientCount { get { lock (_gate) return _clients.Count + _locals.Count; } }
 
         /// <summary>Nombre d'écrans connectés (infobulle de la barre des tâches).</summary>
         public event Action<int> ClientsChanged;
@@ -49,15 +49,71 @@ namespace PulseDeck.Net
         public HashSet<string> ActiveTopics()
         {
             var set = new HashSet<string>(StringComparer.Ordinal);
-            lock (_gate) foreach (var c in _clients) set.UnionWith(c.Topics);
+            lock (_gate)
+            {
+                foreach (var c in _clients) set.UnionWith(c.Topics);
+                foreach (var l in _locals) set.UnionWith(l.Topics);
+            }
             return set;
         }
 
         private void SyncScheduler() => _app.Scheduler.SetActiveTopics(ActiveTopics());
 
+        // ----------------------------------------------- abonnés internes (fenêtre native)
+        /// <summary>Abonné dans le même processus (fenêtre native du 2e écran) : pas de réseau,
+        /// mêmes règles de veille que les écrans distants.</summary>
+        public sealed class LocalSubscriber
+        {
+            public readonly HashSet<string> Topics = new HashSet<string>(StringComparer.Ordinal);
+            public Action<string, JObj> OnData;
+        }
+
+        private readonly List<LocalSubscriber> _locals = new List<LocalSubscriber>();
+
+        public void AddLocal(LocalSubscriber s)
+        {
+            lock (_gate) _locals.Add(s);
+            SyncScheduler();
+            ClientsChanged?.Invoke(ClientCount);
+        }
+
+        public void RemoveLocal(LocalSubscriber s)
+        {
+            lock (_gate) _locals.Remove(s);
+            SyncScheduler();
+            ClientsChanged?.Invoke(ClientCount);
+        }
+
+        /// <summary>Change les topics d'un abonné interne et lui envoie les dernières valeurs connues.</summary>
+        public void SetLocalTopics(LocalSubscriber s, IEnumerable<string> topics)
+        {
+            var known = KnownTopics();
+            List<string> added;
+            lock (_gate)
+            {
+                var wanted = new HashSet<string>(topics.Where(known.Contains), StringComparer.Ordinal);
+                added = wanted.Where(t => !s.Topics.Contains(t)).ToList();
+                s.Topics.Clear();
+                s.Topics.UnionWith(wanted);
+            }
+            SyncScheduler();
+            foreach (var t in added)
+            {
+                var d = t == "modules" ? ModulesPayload() : t == "history" ? _app.History.Snapshot() : _app.Scheduler.LastValue(t);
+                if (d != null) s.OnData?.Invoke(t, d);
+            }
+        }
+
         // --------------------------------------------------------------- diffusion
         public async Task PublishAsync(string topic, JObj data)
         {
+            List<LocalSubscriber> locals;
+            lock (_gate) locals = _locals.Where(l => l.Topics.Contains(topic)).ToList();
+            foreach (var l in locals)
+            {
+                try { l.OnData?.Invoke(topic, data); }
+                catch (Exception ex) { Log.Debug("Abonné interne : " + ex.Message); }
+            }
             List<Client> targets;
             lock (_gate) targets = _clients.Where(c => c.Topics.Contains(topic)).ToList();
             if (targets.Count == 0) return;

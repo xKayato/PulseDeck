@@ -13,6 +13,40 @@ namespace PulseDeck
         [DllImport("kernel32.dll")] private static extern bool AttachConsole(int pid);
         [DllImport("kernel32.dll")] private static extern bool AllocConsole();
 
+        private static string ArgValue(string[] args, string name)
+        {
+            int i = Array.IndexOf(args, name);
+            return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+        }
+
+        private static void RunSnapshot(PulseApp app, string file, string template, string theme)
+        {
+            if (theme != null) app.Config.Set("native.theme", theme, persist: false);
+            var screen = System.Windows.Forms.Screen.PrimaryScreen;
+            var form = new NativeDeck.DeckForm(app, screen, template)
+            {
+                StartPosition = FormStartPosition.Manual,
+                Bounds = new System.Drawing.Rectangle(-32000, -32000, 1920, 720), // hors écran
+                ShowInTaskbar = false,
+            };
+            var timer = new System.Windows.Forms.Timer { Interval = 5000 };
+            timer.Tick += (s, e) =>
+            {
+                timer.Stop();
+                using (var bmp = new System.Drawing.Bitmap(form.Width, form.Height))
+                {
+                    var sw = System.Diagnostics.Stopwatch.StartNew();
+                    for (int i = 0; i < 10; i++) form.DrawToBitmap(bmp, new System.Drawing.Rectangle(0, 0, form.Width, form.Height));
+                    System.IO.File.WriteAllText(file + ".txt", $"rendu complet moyen : {sw.Elapsed.TotalMilliseconds / 10:0.0} ms");
+                    bmp.Save(file, System.Drawing.Imaging.ImageFormat.Png);
+                }
+                form.Close();
+                Application.ExitThread();
+            };
+            form.Shown += (s, e) => { form.Bounds = new System.Drawing.Rectangle(-32000, -32000, 1920, 720); timer.Start(); };
+            Application.Run(form);
+        }
+
         /// <summary>PulseDeck.exe [--console] [--debug]</summary>
         [STAThread]
         private static int Main(string[] args)
@@ -63,6 +97,17 @@ namespace PulseDeck
 
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
+
+                // --deck-snapshot fichier.png [--template id] [--theme nom] : capture de la fenêtre native
+                // (outil de test : rendu hors écran après 5 s de données, puis arrêt)
+                int si = Array.IndexOf(args, "--deck-snapshot");
+                if (si >= 0 && si + 1 < args.Length)
+                {
+                    RunSnapshot(app, args[si + 1], ArgValue(args, "--template"), ArgValue(args, "--theme"));
+                    app.Stop();
+                    return 0;
+                }
+
                 Application.Run(new TrayContext(app));
 
                 app.Stop();
