@@ -1,35 +1,66 @@
 <!doctype html>
-<html lang="fr">
+<html lang="fr" data-theme="dark">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
   <meta name="theme-color" content="#0f1115">
+  <meta name="color-scheme" content="dark light">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="PulseDeck">
+  <meta name="robots" content="noindex">
   <title>PulseDeck</title>
+  <link rel="manifest" href="/static/manifest.webmanifest">
+  <link rel="icon" href="/static/icons/app/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/static/icons/app/apple-touch-icon.png">
+  <link rel="stylesheet" href="/static/shared/themes.css">
   <link rel="stylesheet" href="/static/shared/base.css">
+  <link rel="stylesheet" href="/static/dashboard/dashboard.css">
 </head>
 <body>
-  <!-- Écran PIN (affiché si le téléphone n'est pas encore appairé) -->
+  <!-- Appairage : PIN affiché sur le PC (ou QR Code) -->
   <section id="login" class="center" hidden>
     <form id="login-form" class="card">
-      <h1>PulseDeck</h1>
+      <h1 style="margin-top:0">PulseDeck</h1>
       <p class="muted">Saisissez le code PIN affiché sur le PC<br>(ou scannez le QR Code).</p>
       <input id="pin" class="pin-input" inputmode="numeric" autocomplete="one-time-code"
              pattern="[0-9]*" maxlength="6" required aria-label="Code PIN">
       <p id="login-error" class="error" role="alert"></p>
-      <button type="submit" style="width:100%">Connexion</button>
+      <button type="submit" class="primary full">Connexion</button>
     </form>
   </section>
 
-  <!-- Dashboard (squelette du jalon 1 : l'interface complète arrive au jalon 3) -->
-  <section id="app" class="center" hidden>
-    <div class="card">
-      <p><span id="ws-dot" class="status-dot"></span> <span id="ws-state" class="muted">…</span></p>
-      <div id="clock" class="big">--:--:--</div>
-      <div id="date" class="muted">--</div>
+  <div id="app" hidden>
+    <header id="topbar" class="topbar"></header>
+  </div>
+  <main id="grid" class="grid" aria-live="off"></main>
+
+  <div id="offline" class="offline" hidden>Connexion au PC perdue… reconnexion</div>
+  <div id="toast" class="toast" role="status"></div>
+
+  <!-- À propos / crédits / transparence IA -->
+  <section id="about" class="center" hidden style="position:fixed;inset:0;z-index:20;background:color-mix(in srgb,var(--bg) 85%,transparent)">
+    <div class="card" style="max-width:520px;font-size:14px;line-height:1.5">
+      <h2 style="margin-top:0">PulseDeck</h2>
+      <p>Monitoring PC et Stream Deck, open-source sous licence MIT. 100 % user-mode, aucune donnée
+        collectée, rien ne quitte votre réseau local.</p>
+      <p><strong>Transparence IA :</strong> ce logiciel a été développé avec l'assistance de l'IA
+        (Claude d'Anthropic ; audits de sécurité avec Claude et Gemini), sous la direction et la
+        validation de son auteur. Il ne contient aucune fonctionnalité d'IA.</p>
+      <p class="muted">Polices : celles de votre appareil (aucune police téléchargée).
+        Crédits et licences des composants tiers : fichier CREDITS.md du projet.
+        Les marques citées appartiennent à leurs propriétaires.</p>
+      <button id="about-close" type="button" class="primary">Fermer</button>
     </div>
   </section>
 
+  <script src="/static/shared/dom.js"></script>
   <script src="/static/shared/ws-client.js"></script>
+  <script src="/static/shared/metrics.js"></script>
+  <script src="/static/shared/charts.js"></script>
+  <script src="/static/dashboard/widgets.js"></script>
+  <script src="/static/dashboard/wakelock.js"></script>
   <script src="/static/dashboard/dashboard.js"></script>
 </body>
 </html>

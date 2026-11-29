@@ -1,0 +1,15 @@
+{
+  "$schema": "pulsedeck/template-v1",
+  "name": "Diagnostic PulseDeck",
+  "version": 1,
+  "theme": "oled",
+  "orientation": "landscape",
+  "grid": { "columns": 12, "rows": 6 },
+  "widgets": [
+    { "id": "selfmon", "type": "selfmon", "x": 0, "y": 0, "w": 7, "h": 6, "options": { "showModules": true } },
+    { "id": "htop", "type": "htop", "x": 7, "y": 0, "w": 5, "h": 4, "options": { "count": 8, "sortBy": "ram" } },
+    { "id": "cpu-load", "type": "value", "x": 7, "y": 4, "w": 2, "h": 2, "options": { "metric": "cpu.load", "label": "CPU" } },
+    { "id": "ram-pct", "type": "value", "x": 9, "y": 4, "w": 3, "h": 2,
+      "options": { "metric": "ram.pct", "label": "RAM", "thresholds": { "warn": 80, "crit": 90 } } }
+  ]
+}

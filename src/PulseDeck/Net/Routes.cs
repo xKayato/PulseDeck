@@ -49,6 +49,9 @@ namespace PulseDeck.Net
             Post("/api/pause", Pause);
             Get("/api/network", Network);
             Get("/api/gpus", Gpus);
+            Get("/api/dashboard", Dashboard);
+            Get("/api/templates", req => { RequireAuth(req); return HttpResponse.JsonBody(new JObj { ["templates"] = _templates.List().Cast<object>().ToList() }); });
+            PrefixGet("/api/templates/", TemplateById);
             Get("/api/settings", req => { RequireAuth(req); return HttpResponse.JsonBody(_app.Config.PublicView()); });
             Post("/api/settings", Settings);
             PrefixPost("/api/modules/", ToggleModule);
@@ -190,6 +193,31 @@ namespace PulseDeck.Net
             catch (KeyNotFoundException) { throw new HttpError(404, "module inconnu : " + name); }
             _ = _app.Hub.BroadcastModules();
             return HttpResponse.JsonBody(new JObj { ["ok"] = true, ["name"] = name, ["enabled"] = enabled });
+        }
+
+        private readonly TemplateStore _templates = new TemplateStore();
+
+        /// <summary>Template actif + thème par défaut (le téléphone peut surcharger le thème localement).</summary>
+        private HttpResponse Dashboard(HttpRequest req)
+        {
+            RequireAuth(req);
+            string id = req.QueryValue("template") ?? _app.Config.GetString("dashboard.template", "gaming-paysage");
+            var t = _templates.Get(id) ?? _templates.Get("gaming-paysage") ?? _templates.List().Select(x => _templates.Get(x.Str("id"))).FirstOrDefault();
+            if (t == null) throw new HttpError(404, "aucun template disponible");
+            return HttpResponse.JsonBody(new JObj
+            {
+                ["template"] = t,
+                ["theme"] = t.Str("theme") ?? _app.Config.GetString("dashboard.theme", "dark"),
+                ["templates"] = _templates.List().Cast<object>().ToList(),
+            });
+        }
+
+        private HttpResponse TemplateById(HttpRequest req)
+        {
+            RequireAuth(req);
+            string id = req.Path.Substring("/api/templates/".Length);
+            var t = _templates.Get(id) ?? throw new HttpError(404, "template introuvable");
+            return HttpResponse.JsonBody(t);
         }
 
         private HttpResponse Gpus(HttpRequest req)

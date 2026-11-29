@@ -1,0 +1,24 @@
+{
+  "$schema": "pulsedeck/template-v1",
+  "name": "Gaming Paysage",
+  "version": 1,
+  "theme": "cyberpunk",
+  "orientation": "landscape",
+  "grid": { "columns": 12, "rows": 6 },
+  "widgets": [
+    { "id": "gpu-temp", "type": "gauge", "x": 0, "y": 0, "w": 2, "h": 3,
+      "options": { "metric": "gpu.temp", "label": "GPU", "thresholds": { "warn": 75, "crit": 85 } } },
+    { "id": "gpu-load", "type": "gauge", "x": 2, "y": 0, "w": 2, "h": 3,
+      "options": { "metric": "gpu.load", "label": "GPU" } },
+    { "id": "cpu-temp", "type": "gauge", "x": 4, "y": 0, "w": 2, "h": 3,
+      "options": { "metric": "cpu.temp", "label": "CPU", "thresholds": { "warn": 75, "crit": 85 } } },
+    { "id": "cpu-load", "type": "gauge", "x": 6, "y": 0, "w": 2, "h": 3,
+      "options": { "metric": "cpu.load", "label": "CPU" } },
+    { "id": "fps", "type": "fps", "x": 8, "y": 0, "w": 2, "h": 3, "options": {} },
+    { "id": "clock", "type": "clock", "x": 10, "y": 0, "w": 2, "h": 3, "options": { "seconds": false, "date": true } },
+    { "id": "chart", "type": "chart", "x": 0, "y": 3, "w": 6, "h": 3,
+      "options": { "label": "Charge & températures", "metrics": ["gpu.load", "cpu.load", "gpu.temp", "cpu.temp"], "window": 120 } },
+    { "id": "gpu-card", "type": "card", "x": 6, "y": 3, "w": 3, "h": 3, "options": { "kind": "gpu" } },
+    { "id": "ram-card", "type": "card", "x": 9, "y": 3, "w": 3, "h": 3, "options": { "kind": "ram" } }
+  ]
+}

@@ -108,5 +108,7 @@ refermée après 30 s d'inutilité.
 | `POST /api/pause` `{"paused":bool}` | token | Pause globale |
 | `GET /api/network` | token + 127.0.0.1 | IP LAN détectées |
 | `GET /api/gpus` | token | GPU détectés, réglage et GPU sélectionné |
+| `GET /api/dashboard[?template=id]` | token | Template actif, thème par défaut, liste des profils |
+| `GET /api/templates` · `GET /api/templates/{id}` | token | Profils disponibles / un profil |
 | `GET /api/settings` | token | Configuration (sans secrets) |
 | `POST /api/settings` `{"sensors.gpu":"auto"\|id, "sensors.history_seconds":120\|300\|900}` | token | Réglages (liste blanche) |

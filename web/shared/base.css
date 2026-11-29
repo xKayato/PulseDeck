@@ -1,18 +1,4 @@
-/* PulseDeck — styles de base (les thèmes complets arrivent au jalon 3) */
-:root {
-  --bg: #0f1115;
-  --surface: #181b22;
-  --text: #e6e8ee;
-  --muted: #8a90a0;
-  --accent: #4f8cff;
-  --ok: #2ecc71;
-  --warn: #f5a623;
-  --crit: #ff4d4f;
-  --radius: 14px;
-  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  color-scheme: dark;
-}
-
+/* PulseDeck — styles de base communs */
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
 body {
@@ -21,6 +7,9 @@ body {
   font-family: var(--font);
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior: none;
+  transition: background-color .2s ease, color .2s ease;
 }
 
 .center {
@@ -35,31 +24,38 @@ body {
 
 .card {
   background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 20px 24px;
   min-width: min(320px, 100%);
 }
 
 .muted { color: var(--muted); }
-.big { font-size: clamp(2rem, 8vw, 4rem); font-variant-numeric: tabular-nums; font-weight: 600; }
 
-input, button {
+input, button, select {
   font: inherit;
-  border-radius: 10px;
-  border: 1px solid #2a2f3a;
-  background: #11141a;
   color: var(--text);
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
   padding: 12px 14px;
 }
-button { background: var(--accent); border-color: transparent; color: #fff; cursor: pointer; }
-button:active { transform: scale(0.98); }
+button { cursor: pointer; }
+button.primary { background: var(--accent); border-color: transparent; color: var(--bg); font-weight: 600; }
+button:active { transform: scale(.98); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-.pin-input { letter-spacing: 0.5em; text-align: center; font-size: 1.6rem; width: 100%; }
+.pin-input { letter-spacing: .5em; text-align: center; font-size: 1.6rem; width: 100%; font-family: var(--font-num); }
 .error { color: var(--crit); min-height: 1.2em; }
+.full { width: 100%; }
 
-.status-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+.status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
 .status-dot.open { background: var(--ok); }
 .status-dot.connecting { background: var(--warn); }
 .status-dot.closed { background: var(--crit); }
 
 [hidden] { display: none !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

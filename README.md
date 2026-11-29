@@ -24,7 +24,7 @@ tablette via un simple navigateur (PWA plein écran). **Aucune appli mobile à i
 |---|---|---|
 | 1 | Architecture, serveur HTTP + WebSocket natif, sécurité LAN, mode veille, systray | ✅ |
 | 2 | Capteurs CPU/GPU/RAM (Afterburner, HWiNFO, NVML, PDH), historique, top processus, auto-monitoring | ✅ |
-| 3 | Dashboard mobile, 5 thèmes, courbes, alertes par seuils, Wake Lock, PWA | ⏳ |
+| 3 | Dashboard mobile, 5 thèmes, courbes, alertes par seuils, Wake Lock, PWA | ✅ |
 | 4 | Contrôle média SMTC, boutons Stream Deck/macros, pack de 150+ icônes Lucide | ⏳ |
 | 5 | Éditeur HUD drag & drop sur PC, templates JSON | ⏳ |
 | 6 | PIN/QR Code, menu systray complet, installateur, pare-feu, documentation | ⏳ |
@@ -52,6 +52,19 @@ Au premier lancement, un token et un PIN à 6 chiffres sont générés dans
 
 Au premier lancement, Windows demande s'il faut autoriser PulseDeck sur le réseau : cochez
 **uniquement « Réseaux privés »**.
+
+## Sur le téléphone
+
+- **Plein écran** : bouton en haut à droite, ou *Ajouter à l'écran d'accueil* (iOS : Partager →
+  Sur l'écran d'accueil). Le bouton ⌃ masque la barre ; un double-toucher la fait réapparaître.
+- **Anti-veille** (icône soleil) : utilise l'API *Screen Wake Lock* quand le navigateur l'autorise.
+  Cette API exige un contexte sécurisé (HTTPS), ce qui n'est pas le cas de l'adresse `http://` du
+  réseau local. PulseDeck bascule alors sur un mode de compatibilité : une vidéo muette générée
+  localement et lue en boucle. Si l'écran s'éteint quand même, allongez le délai de mise en veille
+  du téléphone.
+- **Thème** : propre à chaque écran (mémorisé sur l'appareil).
+- **Profils** : liste déroulante en haut. Le format est décrit dans
+  [docs/templates.md](docs/templates.md).
 
 ## Arborescence
 
@@ -81,6 +94,7 @@ entre votre PC et votre écran, sur votre réseau local.
 ## Documentation
 
 - [Protocole WebSocket & API](docs/protocol.md)
+- [Templates de dashboard](docs/templates.md)
 - [Politique de sécurité](SECURITY.md)
 - [Crédits, polices, marques et composants tiers](CREDITS.md)
 

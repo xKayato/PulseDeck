@@ -1,0 +1,21 @@
+{
+  "$schema": "pulsedeck/template-v1",
+  "name": "Monitoring Complet",
+  "version": 1,
+  "theme": "dark",
+  "orientation": "landscape",
+  "grid": { "columns": 12, "rows": 6 },
+  "widgets": [
+    { "id": "cpu-card", "type": "card", "x": 0, "y": 0, "w": 3, "h": 3, "options": { "kind": "cpu" } },
+    { "id": "gpu-card", "type": "card", "x": 3, "y": 0, "w": 3, "h": 3, "options": { "kind": "gpu" } },
+    { "id": "ram-card", "type": "card", "x": 6, "y": 0, "w": 3, "h": 3, "options": { "kind": "ram" } },
+    { "id": "clock", "type": "clock", "x": 9, "y": 0, "w": 3, "h": 1, "options": { "seconds": true, "date": false } },
+    { "id": "vram", "type": "gauge", "x": 9, "y": 1, "w": 3, "h": 2,
+      "options": { "metric": "vram.pct", "label": "VRAM", "thresholds": { "warn": 85, "crit": 95 } } },
+    { "id": "temps", "type": "chart", "x": 0, "y": 3, "w": 4, "h": 3,
+      "options": { "label": "Températures", "metrics": ["cpu.temp", "gpu.temp"], "window": 300 } },
+    { "id": "loads", "type": "chart", "x": 4, "y": 3, "w": 4, "h": 3,
+      "options": { "label": "Charge", "metrics": ["cpu.load", "gpu.load", "ram.pct"], "window": 300 } },
+    { "id": "htop", "type": "htop", "x": 8, "y": 3, "w": 4, "h": 3, "options": { "count": 6, "sortBy": "cpu" } }
+  ]
+}

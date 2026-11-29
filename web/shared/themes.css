@@ -1,0 +1,102 @@
+/* PulseDeck — 5 thèmes intégrés (variables CSS). Polices système uniquement (aucun fichier embarqué). */
+
+:root,
+[data-theme="dark"] {
+  --bg: #0f1115;
+  --surface: #171a21;
+  --surface-2: #1f232c;
+  --border: #262b36;
+  --text: #e8eaf0;
+  --muted: #8a91a2;
+  --accent: #4f8cff;
+  --c1: #4f8cff;
+  --c2: #2ecc9a;
+  --c3: #ffb547;
+  --c4: #ff6b8b;
+  --ok: #2ecc71;
+  --warn: #f5a623;
+  --crit: #ff4d4f;
+  --track: #262b36;
+  --radius: 14px;
+  --glow: none;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --font-num: var(--font);
+  color-scheme: dark;
+}
+
+[data-theme="light"] {
+  --bg: #eef1f6;
+  --surface: #ffffff;
+  --surface-2: #f4f6fa;
+  --border: #dde2ea;
+  --text: #141821;
+  --muted: #5d6576;
+  --accent: #2f6bff;
+  --c1: #2f6bff;
+  --c2: #0f9f6e;
+  --c3: #d9840b;
+  --c4: #e0365a;
+  --ok: #18a058;
+  --warn: #d98a00;
+  --crit: #e02e3c;
+  --track: #e4e8ef;
+  color-scheme: light;
+}
+
+/* OLED : noir pur, aucune surface claire (économie d'énergie sur écrans OLED) */
+[data-theme="oled"] {
+  --bg: #000000;
+  --surface: #000000;
+  --surface-2: #0a0a0a;
+  --border: #1c1c1c;
+  --text: #f2f2f2;
+  --muted: #7d7d7d;
+  --accent: #3d8bff;
+  --c1: #3d8bff;
+  --c2: #27d796;
+  --c3: #ffb02e;
+  --c4: #ff5277;
+  --track: #161616;
+  color-scheme: dark;
+}
+
+[data-theme="neon"] {
+  --bg: #07060f;
+  --surface: #0f0d1e;
+  --surface-2: #17142c;
+  --border: #2a2350;
+  --text: #ece8ff;
+  --muted: #8f87b8;
+  --accent: #00f0ff;
+  --c1: #00f0ff;
+  --c2: #ff2bd6;
+  --c3: #b8ff2b;
+  --c4: #ffae00;
+  --ok: #2bff88;
+  --warn: #ffd000;
+  --crit: #ff2b5e;
+  --track: #1d1838;
+  --glow: 0 0 12px color-mix(in srgb, var(--accent) 45%, transparent);
+  color-scheme: dark;
+}
+
+[data-theme="cyberpunk"] {
+  --bg: #0b0b10;
+  --surface: #14131b;
+  --surface-2: #1c1a25;
+  --border: #3a3420;
+  --text: #f5f0e1;
+  --muted: #a39d86;
+  --accent: #fcee0a;
+  --c1: #fcee0a;
+  --c2: #00f0ff;
+  --c3: #ff003c;
+  --c4: #b06bff;
+  --ok: #00ff9f;
+  --warn: #fcee0a;
+  --crit: #ff003c;
+  --track: #24222d;
+  --radius: 2px;
+  --font-num: ui-monospace, "Cascadia Mono", Consolas, "SF Mono", "Roboto Mono", monospace;
+  color-scheme: dark;
+}
