@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -46,6 +46,10 @@ namespace PulseDeck.Tray
             menu.Items.Add(_pauseItem);
             _startupItem = new ToolStripMenuItem("Démarrer avec Windows", null, (s, e) => ToggleStartup()) { Checked = Startup.IsEnabled };
             menu.Items.Add(_startupItem);
+            var networks = new ToolStripMenuItem("Réseaux en profil Public");
+            networks.DropDownOpening += (s, e) => FillPublicNetworks(networks);
+            networks.DropDownItems.Add("…");
+            menu.Items.Add(networks);
             var security = new ToolStripMenuItem("Sécurité et fichiers");
             security.DropDownItems.Add("Nouveau PIN et token…", null, (s, e) => ConfirmRegenerate(null, _app));
             security.DropDownItems.Add("Ouvrir le dossier de configuration", null, (s, e) => OpenUrl(Paths.DataDir));
@@ -128,6 +132,94 @@ namespace PulseDeck.Tray
             var screen = Screen.AllScreens.FirstOrDefault(s => s.DeviceName == name) ?? Screen.PrimaryScreen;
             bool windowed = _app.Config.GetString("native.mode", "fullscreen") == "window";
             if (screen != null && (windowed || screen.DeviceName == name)) OpenDeck(screen, windowed);
+        }
+
+        // ------------------------------------------------- réseaux en profil Public
+        /// <summary>Cartes réseau en profil Public : l'utilisateur peut en autoriser une explicitement
+        /// (ex. son Ethernet que Windows a classé « Public »). Désactivé par défaut.</summary>
+        private void FillPublicNetworks(ToolStripMenuItem root)
+        {
+            root.DropDownItems.Clear();
+            var allowed = _app.AllowedPublicAdapters();
+            var publicAdapters = Net.NetworkCategory.Adapters()
+                .Where(a => a.Category == Net.NetworkCategory.Public && a.Ips.Any(ip => Net.Security.IsPrivate(ip)))
+                .ToList();
+            if (publicAdapters.Count == 0)
+            {
+                root.DropDownItems.Add(new ToolStripMenuItem("Aucune carte réseau en profil Public") { Enabled = false });
+                return;
+            }
+            foreach (var a in publicAdapters)
+            {
+                var adapter = a;
+                string ips = string.Join(", ", a.Ips.Where(ip => Net.Security.IsPrivate(ip)));
+                root.DropDownItems.Add(new ToolStripMenuItem($"Autoriser « {a.Name} » ({ips})", null, (s, e) => TogglePublicAdapter(adapter, !allowed.Contains(adapter.Id)))
+                { Checked = allowed.Contains(a.Id), ToolTipText = a.Description });
+            }
+            root.DropDownItems.Add(new ToolStripSeparator());
+            root.DropDownItems.Add(new ToolStripMenuItem("Conseil : passer le réseau en « Privé » dans Windows est préférable", null,
+                (s, e) => OpenUrl("ms-settings:network-status")));
+        }
+
+        private void TogglePublicAdapter(Net.NetworkCategory.Adapter adapter, bool allow)
+        {
+            if (allow)
+            {
+                var answer = MessageBox.Show(
+                    $"Autoriser les téléphones à se connecter par « {adapter.Name} », que Windows classe en réseau PUBLIC ?\n\n" +
+                    "À faire seulement si c'est votre réseau de confiance (box à la maison). Sur un réseau partagé " +
+                    "(hôtel, école, travail), d'autres appareils pourraient tenter de se connecter à PulseDeck " +
+                    "(ils ont quand même besoin du QR Code ou du PIN).\n\n" +
+                    "Le pare-feu sera réglé pour cette carte uniquement et le sous-réseau local uniquement " +
+                    "(confirmation administrateur de Windows).\n\n" +
+                    "Plus sûr : passer ce réseau en « Privé » dans les paramètres réseau de Windows.",
+                    "PulseDeck — réseau en profil Public", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+                if (answer != DialogResult.OK) return;
+            }
+            _app.SetPublicAdapterAllowed(adapter.Id, allow);
+            Log.Info($"Carte « {adapter.Name} » en profil Public : {(allow ? "autorisée" : "bloquée")} par l'utilisateur");
+            // Noms des cartes encore autorisées (le script pare-feu travaille par nom de carte)
+            var allowedIds = _app.AllowedPublicAdapters();
+            string names = string.Join(";", Net.NetworkCategory.Adapters().Where(a => allowedIds.Contains(a.Id)).Select(a => a.Name));
+            System.Threading.Tasks.Task.Run(() =>
+            {
+                bool firewallOk = UpdateFirewall(names);
+                _ui.Post(_ =>
+                {
+                    try { _app.Rebind(); }
+                    catch (Exception ex) { Log.Error("Réécoute impossible", ex); }
+                    _icon.ShowBalloonTip(6000, "PulseDeck",
+                        allow
+                            ? (firewallOk ? $"« {adapter.Name} » autorisée : les téléphones peuvent se connecter." : $"« {adapter.Name} » autorisée, mais le pare-feu n'a pas été modifié (confirmation refusée ?).")
+                            : $"« {adapter.Name} » de nouveau bloquée.",
+                        firewallOk ? ToolTipIcon.Info : ToolTipIcon.Warning);
+                }, null);
+            });
+        }
+
+        /// <summary>Règles de pare-feu PulseDeck (script fourni, qui demande lui-même l'élévation).</summary>
+        private bool UpdateFirewall(string publicInterfaces)
+        {
+            string script = System.IO.Path.Combine(Paths.AppDir, "scripts", "firewall-private.ps1");
+            if (!System.IO.File.Exists(script) && Paths.IsDevBuild)
+                script = System.IO.Path.GetFullPath(System.IO.Path.Combine(Paths.AppDir, "..", "..", "..", "..", "scripts", "firewall-private.ps1"));
+            if (!System.IO.File.Exists(script)) { Log.Warn("Script pare-feu introuvable : " + script); return false; }
+            string exe = System.Reflection.Assembly.GetExecutingAssembly().Location;
+            string args = $"-NoProfile -ExecutionPolicy Bypass -File \"{script}\" -ExePath \"{exe}\" -Port {_app.Port}";
+            if (!string.IsNullOrEmpty(publicInterfaces)) args += $" -PublicInterfaces \"{publicInterfaces}\"";
+            try
+            {
+                using (var p = Process.Start(new ProcessStartInfo("powershell.exe", args) { UseShellExecute = false, CreateNoWindow = true }))
+                {
+                    if (!p.WaitForExit(180000)) return false;
+                    return p.ExitCode == 0;
+                }
+            }
+            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception || ex is InvalidOperationException)
+            {
+                Log.Warn("Pare-feu non modifié : " + ex.Message);
+                return false;
+            }
         }
 
         private void UpdateTooltip(int clients)

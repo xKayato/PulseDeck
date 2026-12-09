@@ -105,8 +105,15 @@ Sur le téléphone, *Ajouter à l'écran d'accueil* donne une icône qui s'ouvre
 
 ### Le téléphone n'arrive pas à se connecter ?
 
-PulseDeck n'écoute que sur les réseaux **privés**. Si votre Wi-Fi est en profil *Public* : Paramètres →
-Réseau et Internet → votre connexion → **Type de profil réseau : Privé**, puis redémarrez PulseDeck.
+Par sécurité, PulseDeck n'écoute que sur les réseaux **privés**. Windows classe souvent une connexion
+Ethernet ou Wi-Fi en profil *Public*. Deux solutions :
+
+- **Recommandé** : Paramètres → Réseau et Internet → votre connexion → **Type de profil réseau : Privé**,
+  puis redémarrez PulseDeck.
+- **Ou** : icône PulseDeck → **Réseaux en profil Public** → *Autoriser « Ethernet »*. PulseDeck écoute alors
+  sur cette carte uniquement, et le pare-feu ne l'ouvre que pour elle et le sous-réseau local
+  (confirmation administrateur). À réserver à votre réseau de confiance.
+
 Au premier lancement, Windows peut demander d'autoriser PulseDeck : cochez **Réseaux privés uniquement**.
 Détails dans [docs/firewall.md](docs/firewall.md).
 

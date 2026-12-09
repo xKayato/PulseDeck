@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
@@ -12,10 +12,25 @@ namespace PulseDeck.Net
     {
         public const string Public = "public", Private = "private", Domain = "domain";
 
+        public sealed class Adapter
+        {
+            public string Id, Name, Description, Category;
+            public List<string> Ips = new List<string>();
+        }
+
         /// <summary>IP -> catégorie. Vide si l'information est indisponible.</summary>
         public static Dictionary<string, string> ByIp()
         {
             var result = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var a in Adapters())
+                foreach (var ip in a.Ips) result[ip] = a.Category;
+            return result;
+        }
+
+        /// <summary>Cartes réseau actives ayant une IPv4, avec leur profil Windows (null si inconnu).</summary>
+        public static List<Adapter> Adapters()
+        {
+            var result = new List<Adapter>();
             var byAdapter = new Dictionary<Guid, string>();
             INetworkListManager nlm = null;
             try
@@ -38,9 +53,12 @@ namespace PulseDeck.Net
 
                 foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
                 {
-                    if (!Guid.TryParse(nic.Id, out var id) || !byAdapter.TryGetValue(id, out var category)) continue;
+                    if (nic.OperationalStatus != OperationalStatus.Up || nic.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
+                    var a = new Adapter { Id = nic.Id, Name = nic.Name, Description = nic.Description };
+                    if (Guid.TryParse(nic.Id, out var id) && byAdapter.TryGetValue(id, out var category)) a.Category = category;
                     foreach (var ua in nic.GetIPProperties().UnicastAddresses)
-                        if (ua.Address.AddressFamily == AddressFamily.InterNetwork) result[ua.Address.ToString()] = category;
+                        if (ua.Address.AddressFamily == AddressFamily.InterNetwork) a.Ips.Add(ua.Address.ToString());
+                    if (a.Ips.Count > 0) result.Add(a);
                 }
             }
             catch (Exception ex) when (ex is COMException || ex is InvalidCastException || ex is NetworkInformationException)

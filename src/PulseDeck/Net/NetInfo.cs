@@ -49,7 +49,7 @@ namespace PulseDeck.Net
             return list;
         }
 
-        public static List<string> BindAddresses(object setting)
+        public static List<string> BindAddresses(object setting, ICollection<string> allowedPublicAdapters = null)
         {
             if (setting is List<object> explicitList) return explicitList.Select(x => x?.ToString()).Where(x => x != null).ToList();
             switch (setting as string)
@@ -59,13 +59,20 @@ namespace PulseDeck.Net
                 default:
                     var l = new List<string> { "127.0.0.1" };
                     // Interfaces en profil Public (Wi-Fi public, VPN…) exclues : ni le pare-feu ni l'utilisateur ne les considèrent sûres
-                    var categories = NetworkCategory.ByIp();
+                    // sauf si l'utilisateur a autorisé explicitement cette carte (menu de la barre des tâches)
+                    var adapters = NetworkCategory.Adapters();
                     foreach (var ip in PrivateIPv4Addresses())
                     {
-                        if (categories.TryGetValue(ip, out var cat) && cat == NetworkCategory.Public)
+                        var adapter = adapters.FirstOrDefault(a => a.Ips.Contains(ip));
+                        if (adapter?.Category == NetworkCategory.Public)
                         {
-                            Core.Log.Info($"Interface {ip} ignorée : réseau en profil Public (passez-le en Privé puis redémarrez PulseDeck)");
-                            continue;
+                            if (allowedPublicAdapters != null && allowedPublicAdapters.Contains(adapter.Id))
+                                Core.Log.Info($"Interface {ip} ({adapter.Name}) en profil Public, autorisée par l'utilisateur");
+                            else
+                            {
+                                Core.Log.Info($"Interface {ip} ({adapter.Name}) ignorée : réseau en profil Public (autorisez-la depuis l'icône PulseDeck → Réseaux publics)");
+                                continue;
+                            }
                         }
                         l.Add(ip);
                     }

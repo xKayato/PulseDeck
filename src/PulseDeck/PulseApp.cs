@@ -104,7 +104,7 @@ namespace PulseDeck
             Port = Config.PortOverride ?? Config.GetInt("server.port", 8787);
             var routes = new Routes(this);
             _server = new HttpServer(routes.Dispatch, Routes.Decorate);
-            var hosts = NetInfo.BindAddresses(Config.Get("server.bind") ?? "auto");
+            var hosts = NetInfo.BindAddresses(Config.Get("server.bind") ?? "auto", AllowedPublicAdapters());
             if (Config.GetBool("server.https", true))
             {
                 // Même port en HTTP et HTTPS : HTTPS donne un « contexte sécurisé » (anti-veille natif sur Firefox/Chrome)
@@ -124,6 +124,31 @@ namespace PulseDeck
         }
 
         public bool HttpsEnabled => _server?.Certificate != null;
+
+        /// <summary>Identifiants des cartes réseau en profil Public que l'utilisateur a autorisées.</summary>
+        public HashSet<string> AllowedPublicAdapters() =>
+            new HashSet<string>((Config.Get("server.public_adapters") as List<object>)?.OfType<string>() ?? Enumerable.Empty<string>(), StringComparer.OrdinalIgnoreCase);
+
+        public void SetPublicAdapterAllowed(string adapterId, bool allowed)
+        {
+            var set = AllowedPublicAdapters();
+            if (allowed) set.Add(adapterId); else set.Remove(adapterId);
+            Config.Set("server.public_adapters", set.Cast<object>().ToList());
+        }
+
+        private readonly object _bindGate = new object();
+
+        /// <summary>Réécoute sur les interfaces actuelles (après un changement de réseau autorisé) :
+        /// les écrans se reconnectent seuls.</summary>
+        public void Rebind()
+        {
+            lock (_bindGate)
+            {
+                Hub.CloseAll();
+                _server?.Stop();
+                Start();
+            }
+        }
 
         private readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTime> _tickets =
             new System.Collections.Concurrent.ConcurrentDictionary<string, DateTime>(StringComparer.Ordinal);

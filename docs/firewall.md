@@ -27,6 +27,20 @@ Le script demande les droits administrateur (UAC), puis crée :
 | PulseDeck (réseaux privés) | Privé | Autorise TCP sur le port de PulseDeck, depuis le sous-réseau local uniquement |
 | PulseDeck (bloqué sur réseaux publics) | Public | Bloque tout trafic entrant vers PulseDeck |
 
+### Autoriser une carte réseau en profil Public
+
+Si Windows classe votre réseau domestique en *Public* et que vous ne voulez pas le passer en *Privé*,
+autorisez la carte depuis l'icône PulseDeck → **Réseaux en profil Public**. PulseDeck :
+
+- écoute sur cette carte uniquement (les autres cartes publiques, VPN compris, restent ignorées) ;
+- remplace la règle de blocage par **« PulseDeck (réseau public autorisé) »** : profil Public, **cette carte
+  seulement** (`-InterfaceAlias`), **sous-réseau local** uniquement, port de PulseDeck ;
+- garde l'authentification habituelle (QR Code ou PIN).
+
+Équivalent en ligne de commande :
+`powershell -ExecutionPolicy Bypass -File scripts\firewall-private.ps1 -PublicInterfaces "Ethernet"`.
+Décocher l'option remet la règle de blocage.
+
 Option `-DryRun` : affiche les règles sans rien modifier. Option `-Port` : port personnalisé.
 
 Pour supprimer les règles :
