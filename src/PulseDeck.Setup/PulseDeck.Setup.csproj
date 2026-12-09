@@ -10,7 +10,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AssemblyName>PulseDeck-Setup</AssemblyName>
     <RootNamespace>PulseDeck.Setup</RootNamespace>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <Product>PulseDeck</Product>
     <Description>Installation de PulseDeck</Description>
     <Copyright>MIT — xKayato</Copyright>
