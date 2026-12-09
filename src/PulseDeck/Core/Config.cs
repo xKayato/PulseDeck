@@ -38,7 +38,7 @@ namespace PulseDeck.Core
                 ["hwinfo"] = true,
                 ["nvml"] = true,
                 ["pdh_gpu"] = true,
-                ["acpi"] = true,
+                ["d3dkmt"] = true,
                 ["processes"] = true,
                 ["media"] = true,
                 ["audio"] = true,

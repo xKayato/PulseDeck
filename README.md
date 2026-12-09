@@ -167,16 +167,19 @@ Bandeau 2e écran · Températures & OC · Musique & audio.
 
 ### Capteurs : quelles sources ?
 
-Sans logiciel tiers, PulseDeck lit la charge et la fréquence CPU, la RAM, la charge et la VRAM GPU (tous
-fabricants), le réseau et les disques. Les **températures CPU** demandent un accès matériel impossible en
-user-mode : PulseDeck lit alors les valeurs publiées par un outil déjà installé, **sans rien y injecter** :
+Sans logiciel tiers, PulseDeck lit la charge et la fréquence CPU, la RAM, le réseau, les disques et, pour
+**tout GPU (AMD, NVIDIA, Intel)**, la charge, la VRAM, la **température**, les **fréquences** et le
+**ventilateur**, via les mêmes données Windows que le Gestionnaire des tâches. La **température et la
+consommation du CPU** demandent un accès matériel impossible en user-mode : PulseDeck les lit alors dans un
+outil déjà installé, **sans rien y injecter** (sinon il affiche « -- » plutôt qu'une valeur approximative) :
 
 | Outil | Fournit | Réglage |
 |---|---|---|
 | **MSI Afterburner** | Températures CPU/GPU, GPU complet, FPS (avec RTSS) | Rien : lu automatiquement |
 | **HWiNFO** | Température et conso CPU, et n'importe quel capteur au choix | *Settings → Shared Memory Support* |
 | **Intel PresentMon** | FPS, 1 % et 0,1 % low, temps de frame, sans injection | Module FPS optionnel |
-| Pilote NVIDIA | GPU NVIDIA complet (NVML) | Rien |
+| Pilote NVIDIA | GPU NVIDIA complet, dont la consommation en watts (NVML) | Rien |
+| Windows (WDDM) | Température, fréquences et ventilateur de tout GPU | Rien |
 
 Le profil **Diagnostic** montre quelle source est utilisée et ce qu'elle coûte.
 

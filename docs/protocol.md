@@ -90,7 +90,7 @@ WebSocket, et coût de chaque module et de chaque source.
 | `hwinfo` | température et consommation CPU | une valeur CPU manque encore |
 | `nvml` | GPU NVIDIA complet | le GPU affiché est NVIDIA et une valeur manque |
 | `pdh_gpu` | charge et VRAM (tous fabricants) | charge ou VRAM du GPU affiché manquante |
-| `acpi` | température approximative | aucune autre température CPU |
+| `d3dkmt` | température, fréquences GPU et mémoire, ventilateur (tr/min) de tout GPU, via Windows | valeur GPU manquante |
 
 Une source n'est **jamais ouverte** si les sources précédentes ont tout fourni, et elle est
 refermée après 30 s d'inutilité.

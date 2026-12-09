@@ -144,7 +144,9 @@
           R.vram.set(vu === null ? "--" : `${(vu / 1024).toFixed(1)}/${(vt / 1024).toFixed(0)} Go`, vt ? vu / vt : null, M.state(g.vram_pct, "vram.pct", o));
           R.clock.set(fmt(g.clock_mhz, "MHz"), null);
           R.power.set(fmt(g.power_w, "W"), null);
-          R.fan.set(fmt(g.fan_pct, "%"), g.fan_pct === null ? null : g.fan_pct / 100);
+          // % si la source le donne, sinon tours/minute (0 = ventilateurs arrêtés au repos)
+          if (g.fan_pct == null && g.fan_rpm != null) R.fan.set(fmt(g.fan_rpm, "tr/min"), Math.min(1, g.fan_rpm / 3500));
+          else R.fan.set(fmt(g.fan_pct, "%"), g.fan_pct == null ? null : g.fan_pct / 100);
           setState(el, worst([M.state(g.temp, "gpu.temp", o), M.state(g.vram_pct, "vram.pct", o)]));
         } else if (kind === "ram" && f.ram) {
           const r = f.ram;

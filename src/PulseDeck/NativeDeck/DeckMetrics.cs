@@ -42,6 +42,7 @@ namespace PulseDeck.NativeDeck
             ["fps.low1"] = new Def { Label = "1% low", Long = "FPS 1 % low", Unit = "FPS", Min = 0, Max = 240, Need = "fps", Get = (f, g) => N(f.Obj("fps")?.Get("low1")) },
             ["fps.low01"] = new Def { Label = "0,1% low", Long = "FPS 0,1 % low", Unit = "FPS", Min = 0, Max = 240, Need = "fps", Get = (f, g) => N(f.Obj("fps")?.Get("low01")) },
             ["fps.frametime"] = new Def { Label = "Frametime", Long = "Temps de frame", Unit = "ms", Min = 0, Max = 50, Digits = 1, Need = "fps", Get = (f, g) => N(f.Obj("fps")?.Get("frametime_ms")) },
+            ["gpu.fan_rpm"] = new Def { Label = "Ventilo", Long = "Ventilateur GPU (tr/min)", Unit = "tr/min", Min = 0, Max = 3500, Get = (f, g) => N(g?.Get("fan_rpm")) },
             ["gpu.memclock"] = new Def { Label = "VRAM", Long = "Fréquence mémoire GPU", Unit = "MHz", Get = (f, g) => N(g?.Get("mem_clock_mhz")) },
             ["ram.speed"] = new Def { Label = "RAM", Long = "Vitesse RAM", Unit = "MT/s", Get = (f, g) => N(f.Obj("ram")?.Get("speed_mts")) },
             ["net.down"] = new Def { Label = "Réception", Long = "Débit descendant", Unit = "Mo/s", Min = 0, Need = "net", History = "net.down", Digits = -1, Get = (f, g) => N(f.Obj("net")?.Get("down_bps")) / 1048576 },

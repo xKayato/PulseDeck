@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -81,6 +81,13 @@ namespace PulseDeck.Sensors
                         bool? integrated = dxcore != null ? QueryIntegrated(dxcore, d.LuidLow, d.LuidHigh, d.DedicatedVideoMemory.ToUInt64()) : null;
                         gpu.Integrated = integrated ?? GuessIntegrated(gpu);
                         gpu.IntegratedSource = integrated.HasValue ? "DXCore" : "heuristique";
+                        // DXCore se trompe parfois (iGPU AMD à côté d'une Radeon dédiée) : moins de 1 Go de VRAM
+                        // réservée et un nom d'iGPU ne laissent aucun doute
+                        if (integrated == false && gpu.DedicatedMb < 1024 && GuessIntegrated(gpu))
+                        {
+                            gpu.Integrated = true;
+                            gpu.IntegratedSource = "DXCore corrigé";
+                        }
                         gpu.KnownToDxCore = integrated.HasValue;
                         Log.Debug($"DXGI : {gpu.Name} {gpu.Luid} ven=0x{d.VendorId:X4} dev=0x{d.DeviceId:X4} sub=0x{d.SubSysId:X8} vram={dedicated:0} Mo flags={d.Flags} dxcore={integrated?.ToString() ?? "-"}");
                         if (list.Any(g => g.Luid == gpu.Luid)) continue;

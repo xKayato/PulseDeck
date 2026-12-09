@@ -574,7 +574,10 @@ namespace PulseDeck.NativeDeck
                     rowsData.Add(Tuple.Create("VRAM", vu.HasValue ? $"{vu / 1024:0.0}/{vt / 1024:0} Go" : "--", vt > 0 ? vu / vt : null, DeckMetrics.State(N(gp, "vram_pct"), "vram.pct", o)));
                     rowsData.Add(Tuple.Create("Fréq", fmt(N(gp, "clock_mhz"), "MHz"), (double?)null, ""));
                     rowsData.Add(Tuple.Create("Conso", fmt(N(gp, "power_w"), "W"), (double?)null, ""));
-                    rowsData.Add(Tuple.Create("Ventilo", fmt(N(gp, "fan_pct"), "%"), N(gp, "fan_pct") / 100, ""));
+                    if (N(gp, "fan_pct") == null && N(gp, "fan_rpm") != null)
+                        rowsData.Add(Tuple.Create("Ventilo", fmt(N(gp, "fan_rpm"), "tr/min"), (double?)Math.Min(1, N(gp, "fan_rpm").Value / 3500), ""));
+                    else
+                        rowsData.Add(Tuple.Create("Ventilo", fmt(N(gp, "fan_pct"), "%"), N(gp, "fan_pct") / 100, ""));
                 }
                 else if (kind == "ram" && frame.Obj("ram") is JObj rm)
                 {

@@ -26,10 +26,10 @@ namespace PulseDeck.Sensors
         public sealed class Gpu
         {
             public GpuDevice Device;
-            public double? Load, Temp, ClockMhz, MemClockMhz, VramUsedMb, VramTotalMb, PowerW, FanPct;
+            public double? Load, Temp, ClockMhz, MemClockMhz, VramUsedMb, VramTotalMb, PowerW, FanPct, FanRpm;
             public readonly Dictionary<string, string> Src = new Dictionary<string, string>();
 
-            public bool MissingAny => Load == null || Temp == null || ClockMhz == null || VramUsedMb == null || PowerW == null || FanPct == null;
+            public bool MissingAny => Load == null || Temp == null || ClockMhz == null || VramUsedMb == null || PowerW == null || (FanPct == null && FanRpm == null);
             public bool MissingBasic => Load == null || VramUsedMb == null;
         }
 
@@ -117,6 +117,7 @@ namespace PulseDeck.Sensors
                     ["vram_pct"] = R(vramPct),
                     ["power_w"] = R(g.PowerW),
                     ["fan_pct"] = R(g.FanPct, 0),
+                    ["fan_rpm"] = R(g.FanRpm, 0),
                     ["src"] = SrcJson(g.Src),
                 });
             }

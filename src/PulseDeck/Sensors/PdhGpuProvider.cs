@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using PulseDeck.Native;
 
@@ -95,55 +95,6 @@ namespace PulseDeck.Sensors
                 if (_dedicated.TryGetValue(g.Device.Luid, out double bytes))
                     SensorFrame.Fill(ref g.VramUsedMb, bytes / 1048576.0, g.Src, "vram", Src);
             }
-        }
-    }
-
-    /// <summary>Dernier recours pour la température CPU : zones thermiques ACPI exposées par Windows.
-    /// Souvent absente sur PC de bureau, parfois approximative (capteur carte mère).</summary>
-    public sealed class AcpiThermalProvider : SensorProvider
-    {
-        public override string Name => "acpi";
-        public override string Label => "Zones thermiques ACPI";
-        private PdhQuery _pdh;
-        private IntPtr _temp;
-
-        public override void Open(SensorContext ctx)
-        {
-            _pdh = new PdhQuery();
-            try
-            {
-                _temp = _pdh.Add(@"\Thermal Zone Information(*)\Temperature");
-                _pdh.Collect();
-                int n = _pdh.ForEach(_temp, (a, b) => { });
-                if (n == 0) throw new InvalidOperationException("aucune zone thermique ACPI");
-                Detail = $"{n} zone(s), approximatif";
-            }
-            catch
-            {
-                _pdh.Dispose();
-                _pdh = null;
-                throw;
-            }
-        }
-
-        public override void Close()
-        {
-            _pdh?.Dispose();
-            _pdh = null;
-        }
-
-        public override bool IsNeeded(SensorFrame f) => f.CpuData.Temp == null;
-
-        public override void Poll(SensorFrame f)
-        {
-            if (!_pdh.Collect()) return;
-            double max = double.NaN;
-            _pdh.ForEach(_temp, (name, kelvin) =>
-            {
-                double c = kelvin - 273.15;
-                if (c > 0 && c < 125 && (double.IsNaN(max) || c > max)) max = c;
-            });
-            if (!double.IsNaN(max)) SensorFrame.Fill(ref f.CpuData.Temp, max, f.CpuData.Src, "temp", "ACPI");
         }
     }
 }

@@ -22,6 +22,7 @@
     "gpu.clock": { unit: "MHz", label: "GPU", long: "Fréquence GPU", get: (f, g) => g && g.clock_mhz },
     "gpu.power": { unit: "W", label: "GPU", long: "Conso GPU", get: (f, g) => g && g.power_w },
     "gpu.fan":   { ...pct, label: "Ventilo", long: "Ventilateur GPU", get: (f, g) => g && g.fan_pct },
+    "gpu.fan_rpm": { unit: "tr/min", min: 0, max: 3500, label: "Ventilo", long: "Ventilateur GPU (tr/min)", get: (f, g) => g && g.fan_rpm },
     "vram.pct":  { ...pct, label: "VRAM", long: "VRAM utilisée", thresholds: { warn: 85, crit: 95 }, history: "vram.pct", get: (f, g) => g && g.vram_pct },
     "vram.used": { unit: "Go", label: "VRAM", long: "VRAM utilisée", get: (f, g) => g && g.vram_used_mb != null ? g.vram_used_mb / 1024 : null },
     "ram.pct":   { ...pct, label: "RAM", long: "RAM utilisée", thresholds: { warn: 80, crit: 90 }, history: "ram.pct", get: (f) => f.ram && f.ram.pct },
