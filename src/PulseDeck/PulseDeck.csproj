@@ -10,7 +10,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AssemblyName>PulseDeck</AssemblyName>
     <RootNamespace>PulseDeck</RootNamespace>
-    <Version>1.0.1</Version>
+    <Version>1.0.2</Version>
     <Product>PulseDeck</Product>
     <Description>Monitoring PC + Stream Deck web, 100 % user-mode</Description>
     <Copyright>MIT — xKayato</Copyright>
