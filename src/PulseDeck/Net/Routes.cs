@@ -87,6 +87,8 @@ namespace PulseDeck.Net
             Post("/api/editor/discord/forget", req => { RequireEditor(req); _app.Discord.Forget(); return HttpResponse.JsonBody(DiscordStatus()); });
             _exact["POST /api/discord"] = DiscordCommand;
             _exact["POST /api/obs"] = ObsCommand;
+            Get("/api/editor/drives", req => { RequireEditor(req); return HttpResponse.JsonBody(DrivesStatus()); });
+            Post("/api/editor/drives", DrivesSave);
             Get("/api/editor/autoprofile", req => { RequireEditor(req); return HttpResponse.JsonBody(AutoProfileStatus(true)); });
             Post("/api/editor/autoprofile", AutoProfileSave);
             _exact["GET /api/editor/obs"] = ObsStatus;
@@ -498,6 +500,52 @@ namespace PulseDeck.Net
         }
 
         /// <summary>Depuis le widget Discord du téléphone : couper le micro / le casque.</summary>
+        // ------------------------------------------------------- disques surveillés
+        /// <summary>Lecteurs fixes du PC et sélection. Lister les lecteurs les interroge une fois (action de l'utilisateur).</summary>
+        private JObj DrivesStatus()
+        {
+            var chosen = Sensors.NetDiskProvider.SelectedDrives(_app.Config);
+            var list = new List<object>();
+            foreach (var d in System.IO.DriveInfo.GetDrives())
+            {
+                try
+                {
+                    if (d.DriveType != System.IO.DriveType.Fixed || !d.IsReady || d.TotalSize < 1L << 30) continue;
+                    string letter = d.Name.Substring(0, 1).ToUpperInvariant();
+                    list.Add(new JObj
+                    {
+                        ["letter"] = letter,
+                        ["label"] = string.IsNullOrWhiteSpace(d.VolumeLabel) ? null : d.VolumeLabel,
+                        ["total_gb"] = Math.Round(d.TotalSize / 1073741824.0),
+                        ["selected"] = chosen == null || chosen.Contains(letter),
+                    });
+                }
+                catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException) { }
+            }
+            return new JObj { ["all"] = chosen == null, ["drives"] = list };
+        }
+
+        private HttpResponse DrivesSave(HttpRequest req)
+        {
+            RequireEditor(req);
+            var body = req.BodyJson();
+            if (body.Bool("all")) _app.Config.Set("sensors.drives", null); // pas de liste = tous les disques
+            else if (body.Get("drives") is List<object> drives)
+            {
+                var letters = new List<object>();
+                foreach (var x in drives)
+                {
+                    if (!(x is string s) || s.Length != 1 || !char.IsLetter(s[0])) throw new HttpError(400, "lecteur invalide");
+                    string up = s.ToUpperInvariant();
+                    if (!letters.Contains(up)) letters.Add(up);
+                }
+                _app.Config.Set("sensors.drives", letters);
+            }
+            else throw new HttpError(400, "« drives » ou « all » attendu");
+            foreach (var p in _app.Sensors.Providers.OfType<Sensors.NetDiskProvider>()) p.InvalidateDrives();
+            return HttpResponse.JsonBody(DrivesStatus());
+        }
+
         // ------------------------------------------------------- profil automatique
         private JObj AutoProfileStatus(bool withProcesses)
         {

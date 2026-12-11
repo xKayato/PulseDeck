@@ -346,6 +346,35 @@
   });
   $("btn-discord").addEventListener("click", openDiscord);
 
+  // ------------------------------------------------------- disques surveillés
+  function renderDrives(s) {
+    $("drives-all").checked = !!s.all;
+    $("drives-list").replaceChildren(...(s.drives || []).map((d) => {
+      const i = h("input", { type: "checkbox", dataset: { letter: d.letter } });
+      i.checked = !!d.selected;
+      i.disabled = !!s.all;
+      const size = d.total_gb >= 1000 ? `${(d.total_gb / 1024).toFixed(1)} To` : `${d.total_gb} Go`;
+      return h("label", null, i, ` ${d.letter}:${d.label ? ` — ${d.label}` : ""} (${size})`);
+    }));
+  }
+  async function openDrives() {
+    try { renderDrives(await api("/api/editor/drives")); $("drives").hidden = false; } catch (e) { toast(e.message); }
+  }
+  $("btn-drives").addEventListener("click", openDrives);
+  $("drives-close").addEventListener("click", () => { $("drives").hidden = true; });
+  $("drives-all").addEventListener("change", () => {
+    $("drives-list").querySelectorAll("input").forEach((i) => { i.disabled = $("drives-all").checked; if ($("drives-all").checked) i.checked = true; });
+  });
+  $("drives-save").addEventListener("click", async () => {
+    const all = $("drives-all").checked;
+    const drives = [...$("drives-list").querySelectorAll("input:checked")].map((i) => i.dataset.letter);
+    try {
+      renderDrives(await api("/api/editor/drives", { method: "POST", body: all ? { all: true } : { drives } }));
+      toast(all ? "Tous les disques sont surveillés" : `Disques surveillés : ${drives.length ? drives.map((l) => l + ":").join(" ") : "aucun"}`);
+      $("drives").hidden = true;
+    } catch (e) { toast(e.message); }
+  });
+
   // ------------------------------------------------------- profil automatique
   let autoRules = [];
   function tplOptions(sel, value, withNone) {

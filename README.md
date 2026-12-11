@@ -182,6 +182,8 @@ outil déjà installé, **sans rien y injecter** (sinon il affiche « -- » plut
 | Windows (WDDM) | Température, fréquences et ventilateur de tout GPU | Rien |
 
 Le profil **Diagnostic** montre quelle source est utilisée et ce qu'elle coûte.
+Les disques surveillés se choisissent dans l'éditeur (bouton **Disques**) : un disque décoché n'est jamais
+interrogé, ce qui laisse un disque dur se mettre en veille.
 
 ## Sécurité et vie privée
 

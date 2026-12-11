@@ -20,7 +20,8 @@
     <span id="tpl-badge" class="ed-badge" hidden></span>
     <span class="ed-spacer"></span>
     <button id="btn-phone" type="button" title="Afficher le QR Code pour connecter un téléphone">📱 Connecter un téléphone</button>
-    <button id="btn-auto" type="button" title="Changer de profil selon le jeu lancé">Profil auto</button>
+    <button id="btn-drives" type="button" title="Choisir les disques surveillés">Disques</button>
+        <button id="btn-auto" type="button" title="Changer de profil selon le jeu lancé">Profil auto</button>
         <button id="btn-obs" type="button" title="Contrôler OBS Studio">OBS</button>
         <button id="btn-discord" type="button" title="Statut vocal et boutons Discord">Discord</button>
     <button id="btn-new" type="button">Nouveau</button>
@@ -107,6 +108,22 @@
         <button id="dc-forget" type="button">Oublier</button>
         <span class="ed-spacer"></span>
         <button id="dc-close" type="button">Fermer</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="drives" class="ed-modal" hidden>
+    <div class="card ed-modal-card ed-discord">
+      <h2 style="margin:0 0 6px">Disques surveillés</h2>
+      <p class="muted ed-help">Les widgets disque (activité, lecture, écriture, espace libre) ne lisent que les disques
+        cochés. Un disque décoché n'est jamais interrogé : utile pour laisser un disque dur se mettre en veille.
+        Rien n'est lu tant qu'aucun écran n'affiche de widget disque.</p>
+      <label class="ed-field check"><input id="drives-all" type="checkbox"> Tous les disques (y compris ceux ajoutés plus tard)</label>
+      <div id="drives-list" class="ed-checks" style="display:grid;gap:6px;margin:8px 0"></div>
+      <div class="ed-props-actions">
+        <button id="drives-save" type="button" class="primary">Enregistrer</button>
+        <span class="ed-spacer"></span>
+        <button id="drives-close" type="button">Fermer</button>
       </div>
     </div>
   </div>

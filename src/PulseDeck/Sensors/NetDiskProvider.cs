@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -41,6 +41,27 @@ namespace PulseDeck.Sensors
 
         public NetDiskProvider(Config config) { _config = config; }
 
+        /// <summary>Lecteurs à surveiller (réglage « sensors.drives ») ; null = tous.</summary>
+        public static HashSet<string> SelectedDrives(Config config)
+        {
+            if (!(config.Get("sensors.drives") is List<object> list)) return null;
+            return new HashSet<string>(list.OfType<string>().Where(x => x.Length == 1 && char.IsLetter(x[0])).Select(x => x.ToUpperInvariant()));
+        }
+
+        /// <summary>Instance PDH « 1 D: » ou « 0 C: E: » : gardée si elle porte un lecteur choisi ; « _Total » jamais
+        /// (on additionne les disques nous-mêmes) ; sans sélection, tous les disques.</summary>
+        internal static bool Keep(string instance, HashSet<string> chosen)
+        {
+            if (instance == null || instance == "_Total") return false;
+            if (chosen == null) return true;
+            foreach (var part in instance.Split(' '))
+                if (part.Length == 2 && part[1] == ':' && chosen.Contains(part.Substring(0, 1).ToUpperInvariant())) return true;
+            return false;
+        }
+
+        /// <summary>Force la relecture de la liste des lecteurs (après un changement de réglage).</summary>
+        public void InvalidateDrives() => _drivesAt = -1;
+
         public override bool IsNeeded(SensorFrame f) => f.Wanted.Contains("net") || f.Wanted.Contains("disk");
 
         public override void Open(SensorContext ctx)
@@ -50,9 +71,11 @@ namespace PulseDeck.Sensors
             try
             {
                 _pdh = new PdhQuery();
-                _read = _pdh.Add(@"\PhysicalDisk(_Total)\Disk Read Bytes/sec");
-                _write = _pdh.Add(@"\PhysicalDisk(_Total)\Disk Write Bytes/sec");
-                _idle = _pdh.Add(@"\PhysicalDisk(_Total)\% Idle Time");
+                // Par disque physique (instances « 1 D: », « 0 C: E: »…) : on ne garde que les disques choisis.
+                // Ces compteurs viennent des statistiques de Windows : ils ne réveillent jamais un disque.
+                _read = _pdh.Add(@"\PhysicalDisk(*)\Disk Read Bytes/sec");
+                _write = _pdh.Add(@"\PhysicalDisk(*)\Disk Write Bytes/sec");
+                _idle = _pdh.Add(@"\PhysicalDisk(*)\% Idle Time");
                 _pdh.Collect();
             }
             catch (InvalidOperationException)
@@ -148,20 +171,30 @@ namespace PulseDeck.Sensors
         {
             if (_pdh != null && _pdh.Collect())
             {
-                f.DiskData.ReadBps = _pdh.Value(_read);
-                f.DiskData.WriteBps = _pdh.Value(_write);
-                double? idle = _pdh.Value(_idle);
-                if (idle.HasValue) f.DiskData.ActivePct = Math.Max(0, Math.Min(100, 100 - idle.Value));
+                var chosen = SelectedDrives(_config);
+                double read = 0, write = 0, idleSum = 0;
+                int disks = 0;
+                _pdh.ForEach(_read, (name, v) => { if (Keep(name, chosen)) read += v; });
+                _pdh.ForEach(_write, (name, v) => { if (Keep(name, chosen)) write += v; });
+                _pdh.ForEach(_idle, (name, v) => { if (Keep(name, chosen)) { idleSum += Math.Max(0, Math.Min(100, v)); disks++; } });
+                f.DiskData.ReadBps = read;
+                f.DiskData.WriteBps = write;
+                if (disks > 0) f.DiskData.ActivePct = 100 - idleSum / disks; // moyenne des disques choisis, comme _Total
             }
-            if (_drives == null || now - _drivesAt > 10000)
+            // Espace libre : relu toutes les 30 s, UNIQUEMENT pour les lecteurs choisis (un lecteur exclu n'est jamais interrogé)
+            if (_drives == null || now - _drivesAt > 30000)
             {
                 _drivesAt = now;
                 _drives = new List<SensorFrame.Drive>();
+                var chosen = SelectedDrives(_config);
                 foreach (var d in DriveInfo.GetDrives())
                 {
                     try
                     {
-                        if (d.DriveType != DriveType.Fixed || !d.IsReady || d.TotalSize < 1L << 30) continue; // partitions système (EFI, réservées) ignorées
+                        if (d.DriveType != DriveType.Fixed) continue;
+                        string letter = d.Name.Substring(0, 1).ToUpperInvariant();
+                        if (chosen != null && !chosen.Contains(letter)) continue; // exclu : aucun accès au disque
+                        if (!d.IsReady || d.TotalSize < 1L << 30) continue; // partitions système (EFI, réservées) ignorées
                         _drives.Add(new SensorFrame.Drive
                         {
                             Letter = d.Name.Substring(0, 1).ToUpperInvariant(),
