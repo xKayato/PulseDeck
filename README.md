@@ -105,16 +105,14 @@ Sur le téléphone, *Ajouter à l'écran d'accueil* donne une icône qui s'ouvre
 
 ### Le téléphone n'arrive pas à se connecter ?
 
-Par sécurité, PulseDeck n'écoute que sur les réseaux **privés**. Windows classe souvent une connexion
-Ethernet ou Wi-Fi en profil *Public*. Deux solutions :
+- **Même Wi-Fi** : le téléphone doit être sur le même réseau que le PC.
+- **Réseau « Public »** : Windows classe souvent le réseau de la maison en *Public*. PulseDeck accepte
+  automatiquement les vraies cartes réseau (Ethernet, Wi-Fi) même dans ce cas, comme les applis de partage
+  local ; les VPN et cartes virtuelles restent exclus. Si le pare-feu bloque encore, PulseDeck affiche une
+  notification : cliquez dessus pour l'autoriser (confirmation administrateur). Réglage : icône PulseDeck →
+  **Réseaux en profil Public**.
+- Au premier lancement, Windows peut demander d'autoriser PulseDeck : cochez les réseaux proposés.
 
-- **Recommandé** : Paramètres → Réseau et Internet → votre connexion → **Type de profil réseau : Privé**,
-  puis redémarrez PulseDeck.
-- **Ou** : icône PulseDeck → **Réseaux en profil Public** → *Autoriser « Ethernet »*. PulseDeck écoute alors
-  sur cette carte uniquement, et le pare-feu ne l'ouvre que pour elle et le sous-réseau local
-  (confirmation administrateur). À réserver à votre réseau de confiance.
-
-Au premier lancement, Windows peut demander d'autoriser PulseDeck : cochez **Réseaux privés uniquement**.
 Détails dans [docs/firewall.md](docs/firewall.md).
 
 ## Utilisation
@@ -182,8 +180,8 @@ outil déjà installé, **sans rien y injecter** (sinon il affiche « -- » plut
 | Windows (WDDM) | Température, fréquences et ventilateur de tout GPU | Rien |
 
 Le profil **Diagnostic** montre quelle source est utilisée et ce qu'elle coûte.
-Les disques surveillés se choisissent dans l'éditeur (bouton **Disques**) : un disque décoché n'est jamais
-interrogé, ce qui laisse un disque dur se mettre en veille.
+Les disques surveillés se choisissent depuis l'icône PulseDeck → **Disques surveillés…** (ou le bouton
+**Disques** de l'éditeur) : un disque décoché n'est jamais interrogé, ce qui laisse un disque dur se mettre en veille.
 
 ## Sécurité et vie privée
 

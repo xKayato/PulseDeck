@@ -15,6 +15,8 @@ namespace PulseDeck.Net
         public sealed class Adapter
         {
             public string Id, Name, Description, Category;
+            /// <summary>Vraie carte réseau (Ethernet, Wi-Fi) : ni VPN, ni Hyper-V, ni Bluetooth.</summary>
+            public bool Physical;
             public List<string> Ips = new List<string>();
         }
 
@@ -32,6 +34,7 @@ namespace PulseDeck.Net
         {
             var result = new List<Adapter>();
             var byAdapter = new Dictionary<Guid, string>();
+            var physical = PhysicalAdapterIds();
             INetworkListManager nlm = null;
             try
             {
@@ -54,7 +57,7 @@ namespace PulseDeck.Net
                 foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
                 {
                     if (nic.OperationalStatus != OperationalStatus.Up || nic.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
-                    var a = new Adapter { Id = nic.Id, Name = nic.Name, Description = nic.Description };
+                    var a = new Adapter { Id = nic.Id, Name = nic.Name, Description = nic.Description, Physical = physical.Contains(nic.Id) };
                     if (Guid.TryParse(nic.Id, out var id) && byAdapter.TryGetValue(id, out var category)) a.Category = category;
                     foreach (var ua in nic.GetIPProperties().UnicastAddresses)
                         if (ua.Address.AddressFamily == AddressFamily.InterNetwork) a.Ips.Add(ua.Address.ToString());
@@ -70,6 +73,32 @@ namespace PulseDeck.Net
                 if (nlm != null) Marshal.ReleaseComObject(nlm);
             }
             return result;
+        }
+
+        /// <summary>Cartes matérielles selon Windows (MSFT_NetAdapter : HardwareInterface et non Virtual),
+        /// comme « Get-NetAdapter -Physical ».</summary>
+        private static HashSet<string> PhysicalAdapterIds()
+        {
+            var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                using (var searcher = new System.Management.ManagementObjectSearcher(@"root\StandardCimv2",
+                    "SELECT InterfaceGuid, HardwareInterface, Virtual FROM MSFT_NetAdapter"))
+                using (var results = searcher.Get())
+                {
+                    foreach (System.Management.ManagementObject o in results)
+                        using (o)
+                        {
+                            if (o["HardwareInterface"] is bool hw && hw && !(o["Virtual"] is bool v && v) && o["InterfaceGuid"] is string g)
+                                set.Add(g);
+                        }
+                }
+            }
+            catch (Exception ex) when (ex is System.Management.ManagementException || ex is COMException || ex is UnauthorizedAccessException)
+            {
+                Core.Log.Debug("Type de carte réseau indisponible : " + ex.Message);
+            }
+            return set;
         }
 
         [ComImport, Guid("DCB00000-570F-4A9B-8D69-199FDBA5723B"), InterfaceType(ComInterfaceType.InterfaceIsDual)]

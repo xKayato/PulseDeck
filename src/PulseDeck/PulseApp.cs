@@ -104,7 +104,7 @@ namespace PulseDeck
             Port = Config.PortOverride ?? Config.GetInt("server.port", 8787);
             var routes = new Routes(this);
             _server = new HttpServer(routes.Dispatch, Routes.Decorate);
-            var hosts = NetInfo.BindAddresses(Config.Get("server.bind") ?? "auto", AllowedPublicAdapters());
+            var hosts = NetInfo.BindAddresses(Config.Get("server.bind") ?? "auto", AllowedPublicAdapters(), AutoPublicPhysical);
             if (Config.GetBool("server.https", true))
             {
                 // Même port en HTTP et HTTPS : HTTPS donne un « contexte sécurisé » (anti-veille natif sur Firefox/Chrome)
@@ -124,6 +124,23 @@ namespace PulseDeck
         }
 
         public bool HttpsEnabled => _server?.Certificate != null;
+
+        /// <summary>Réseaux en profil Public : les vraies cartes (Ethernet, Wi-Fi) sont acceptées automatiquement,
+        /// comme le font les applis de partage local, sauf si l'utilisateur choisit de les bloquer.</summary>
+        public bool AutoPublicPhysical
+        {
+            get => Config.GetString("server.public_networks", "auto") != "block";
+            set => Config.Set("server.public_networks", value ? "auto" : "block");
+        }
+
+        /// <summary>Noms des cartes en profil Public que PulseDeck doit pouvoir utiliser (pour le pare-feu).</summary>
+        public List<string> PublicFirewallInterfaces()
+        {
+            var allowed = AllowedPublicAdapters();
+            return NetworkCategory.Adapters()
+                .Where(a => (AutoPublicPhysical && a.Physical) || allowed.Contains(a.Id))
+                .Select(a => a.Name).Distinct().ToList();
+        }
 
         /// <summary>Identifiants des cartes réseau en profil Public que l'utilisateur a autorisées.</summary>
         public HashSet<string> AllowedPublicAdapters() =>

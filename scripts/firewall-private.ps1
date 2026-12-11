@@ -5,10 +5,11 @@
 .DESCRIPTION
   - Règle entrante TCP, limitée à PulseDeck.exe, au port choisi, au profil « Privé »
     et au sous-réseau local (LocalSubnet).
-  - Règle de blocage explicite sur le profil « Public » (prioritaire sur toute autorisation).
-  - Avec -PublicInterfaces : à la place du blocage, autorisation sur le profil « Public » LIMITÉE aux
-    cartes réseau indiquées (ex. « Ethernet ») et au sous-réseau local. Utilisé quand l'utilisateur
-    autorise une carte en profil Public depuis l'icône PulseDeck.
+  - Profil « Public » : autorisation LIMITÉE aux vraies cartes réseau du PC (Ethernet, Wi-Fi ; jamais les
+    VPN ni les cartes virtuelles) et au sous-réseau local, comme les applis de partage local. Windows classe
+    souvent le réseau de la maison en « Public ».
+  - -PublicInterfaces "Ethernet;…" : liste précise des cartes autorisées en profil Public.
+  - -BlockPublic : blocage explicite sur tout le profil « Public » (prioritaire sur toute autorisation).
   - Supprime d'abord les anciennes règles de PulseDeck, y compris celles créées par la fenêtre
     « Autoriser l'accès » de Windows.
   Nécessite les droits administrateur (demandés automatiquement).
@@ -23,6 +24,7 @@ param(
     [int] $Port = 8787,
     # Cartes en profil Public autorisées, séparées par « ; » (noms Windows, ex. "Ethernet;Ethernet 2")
     [string] $PublicInterfaces = "",
+    [switch] $BlockPublic,
     [switch] $DryRun
 )
 $ErrorActionPreference = 'Stop'
@@ -39,6 +41,11 @@ if (-not $ExePath -or -not (Test-Path $ExePath)) { throw "PulseDeck.exe introuva
 $ExePath = (Resolve-Path $ExePath).Path
 if ($Port -lt 1024 -or $Port -gt 65535) { throw "Port invalide : $Port" }
 $publicList = @($PublicInterfaces -split ';' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+if ($BlockPublic) { $publicList = @() }
+elseif ($publicList.Count -eq 0) {
+    # Par défaut : les vraies cartes réseau (même filtre que « Get-NetAdapter -Physical »)
+    $publicList = @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
+}
 foreach ($alias in $publicList) {
     if (-not (Get-NetAdapter -Name $alias -ErrorAction SilentlyContinue)) { throw "Carte réseau inconnue : $alias" }
 }
@@ -61,7 +68,8 @@ if ($DryRun) {
 if (-not $isAdmin) {
     Write-Host "Droits administrateur nécessaires : confirmation Windows (UAC)…" -ForegroundColor Yellow
     $argList = "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -ExePath `"$ExePath`" -Port $Port"
-    if ($publicList.Count) { $argList += " -PublicInterfaces `"$($publicList -join ';')`"" }
+    if ($BlockPublic) { $argList += " -BlockPublic" }
+    elseif ($publicList.Count) { $argList += " -PublicInterfaces `"$($publicList -join ';')`"" }
     $p = Start-Process powershell.exe -Verb RunAs -ArgumentList $argList -Wait -PassThru
     exit $p.ExitCode
 }

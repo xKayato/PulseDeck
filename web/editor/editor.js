@@ -196,6 +196,7 @@
       },
       costOf: (x) => costText(modulesFor(x.type, x.options)),
       extraMetrics,
+      openDrives: () => openDrives(),
       openLaunchers,
       obs: () => state.obs,
       loadObs: async () => { await loadObs(); renderProps(); },
@@ -361,6 +362,8 @@
     try { renderDrives(await api("/api/editor/drives")); $("drives").hidden = false; } catch (e) { toast(e.message); }
   }
   $("btn-drives").addEventListener("click", openDrives);
+  // Ouvert depuis l'icône (« Disques surveillés… ») : le réglage s'affiche directement
+  if (location.hash === "#drives") setTimeout(openDrives, 300);
   $("drives-close").addEventListener("click", () => { $("drives").hidden = true; });
   $("drives-all").addEventListener("change", () => {
     $("drives-list").querySelectorAll("input").forEach((i) => { i.disabled = $("drives-all").checked; if ($("drives-all").checked) i.checked = true; });

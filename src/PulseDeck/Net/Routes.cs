@@ -171,8 +171,11 @@ namespace PulseDeck.Net
             // Ticket à usage unique (ouverture depuis la barre des tâches, sur ce PC uniquement)
             if (token == null && Security.IsLoopback(req.Remote) && _app.UseTicket(req.QueryValue("ticket"))) token = _app.Config.Token;
             if (!Security.TokenMatches(token, _app.Config.Token)) throw new HttpError(401, "lien invalide ou expiré : rouvrez-le depuis l'icône PulseDeck");
-            string next = req.QueryValue("next");
-            if (next != "/dashboard" && next != "/editor") next = "/dashboard";
+            string next = req.QueryValue("next") ?? "";
+            // Page autorisée, éventuellement avec un panneau à ouvrir (ex. /editor#drives) : jamais une autre adresse
+            int hash = next.IndexOf('#');
+            string page = hash >= 0 ? next.Substring(0, hash) : next, panel = hash >= 0 ? next.Substring(hash + 1) : "";
+            if ((page != "/dashboard" && page != "/editor") || !System.Text.RegularExpressions.Regex.IsMatch(panel, "^[a-z]{0,20}\\z")) next = "/dashboard";
             return HttpResponse.Redirect(next).WithCookie(Security.CookieName, token, Security.CookieMaxAge);
         }
 

@@ -37,6 +37,7 @@ namespace PulseDeck.Tray
             menu.Items.Add(editor);
             menu.Items.Add("Connecter un téléphone (QR Code)…", null, (s, e) => ShowPairing());
             menu.Items.Add("Ouvrir le dashboard sur ce PC", null, (s, e) => OpenUrl(_app.LocalUrl("/dashboard")));
+            menu.Items.Add("Disques surveillés…", null, (s, e) => OpenUrl(_app.LocalUrl("/editor#drives")));
             var native = new ToolStripMenuItem("Écran secondaire (fenêtre native)");
             native.DropDownOpening += (s, e) => FillNativeMenu(native);
             native.DropDownItems.Add("…");
@@ -68,10 +69,16 @@ namespace PulseDeck.Tray
                 Visible = true,
             };
             _icon.DoubleClick += (s, e) => OpenUrl(_app.LocalUrl("/editor"));
-            _icon.BalloonTipClicked += (s, e) => ShowPairing();
+            _icon.BalloonTipClicked += (s, e) =>
+            {
+                var action = _balloonAction;
+                _balloonAction = null;
+                if (action != null) action(); else ShowPairing();
+            };
             _app.Hub.ClientsChanged += n => _ui.Post(_ => UpdateTooltip(n), null);
 
             RestoreDeck();
+            CheckPublicFirewall();
 
             if (!_app.Config.GetBool("ui.first_run_done", false))
             {
@@ -135,30 +142,52 @@ namespace PulseDeck.Tray
         }
 
         // ------------------------------------------------- réseaux en profil Public
-        /// <summary>Cartes réseau en profil Public : l'utilisateur peut en autoriser une explicitement
-        /// (ex. son Ethernet que Windows a classé « Public »). Désactivé par défaut.</summary>
+        /// <summary>Windows classe souvent le réseau de la maison en « Public ». Les vraies cartes (Ethernet, Wi-Fi)
+        /// y sont acceptées automatiquement, comme le font les applis de partage local ; les cartes virtuelles
+        /// (VPN, Hyper-V) ne le sont que si l'utilisateur les autorise une par une.</summary>
         private void FillPublicNetworks(ToolStripMenuItem root)
         {
             root.DropDownItems.Clear();
+            root.DropDownItems.Add(new ToolStripMenuItem("Accepter automatiquement les vraies cartes (Ethernet, Wi-Fi)", null,
+                (s, e) => SetAutoPublic(!_app.AutoPublicPhysical)) { Checked = _app.AutoPublicPhysical });
+            root.DropDownItems.Add(new ToolStripSeparator());
             var allowed = _app.AllowedPublicAdapters();
             var publicAdapters = Net.NetworkCategory.Adapters()
                 .Where(a => a.Category == Net.NetworkCategory.Public && a.Ips.Any(ip => Net.Security.IsPrivate(ip)))
                 .ToList();
             if (publicAdapters.Count == 0)
-            {
-                root.DropDownItems.Add(new ToolStripMenuItem("Aucune carte réseau en profil Public") { Enabled = false });
-                return;
-            }
+                root.DropDownItems.Add(new ToolStripMenuItem("Aucune carte réseau en profil Public actuellement") { Enabled = false });
             foreach (var a in publicAdapters)
             {
                 var adapter = a;
                 string ips = string.Join(", ", a.Ips.Where(ip => Net.Security.IsPrivate(ip)));
-                root.DropDownItems.Add(new ToolStripMenuItem($"Autoriser « {a.Name} » ({ips})", null, (s, e) => TogglePublicAdapter(adapter, !allowed.Contains(adapter.Id)))
+                if (a.Physical && _app.AutoPublicPhysical)
+                {
+                    root.DropDownItems.Add(new ToolStripMenuItem($"« {a.Name} » ({ips}) : acceptée automatiquement") { Enabled = false, Checked = true });
+                    continue;
+                }
+                string kind = a.Physical ? "" : " — carte virtuelle (VPN…)";
+                root.DropDownItems.Add(new ToolStripMenuItem($"Autoriser « {a.Name} » ({ips}){kind}", null, (s, e) => TogglePublicAdapter(adapter, !allowed.Contains(adapter.Id)))
                 { Checked = allowed.Contains(a.Id), ToolTipText = a.Description });
             }
             root.DropDownItems.Add(new ToolStripSeparator());
-            root.DropDownItems.Add(new ToolStripMenuItem("Conseil : passer le réseau en « Privé » dans Windows est préférable", null,
-                (s, e) => OpenUrl("ms-settings:network-status")));
+            root.DropDownItems.Add(new ToolStripMenuItem("Régler le pare-feu pour ces réseaux (administrateur)…", null, (s, e) => ApplyFirewall(null)));
+        }
+
+        private void SetAutoPublic(bool on)
+        {
+            if (!on)
+            {
+                var answer = MessageBox.Show(
+                    "Ne plus accepter automatiquement les réseaux en profil Public ?\n\n" +
+                    "Si Windows classe votre réseau en « Public », les téléphones ne pourront plus se connecter, sauf à " +
+                    "passer ce réseau en « Privé » dans les paramètres de Windows ou à autoriser la carte dans ce menu.",
+                    "PulseDeck — réseaux publics", MessageBoxButtons.OKCancel, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
+                if (answer != DialogResult.OK) return;
+            }
+            _app.AutoPublicPhysical = on;
+            Log.Info("Cartes physiques en profil Public : " + (on ? "acceptées automatiquement" : "bloquées"));
+            ApplyFirewall(on ? "Les cartes Ethernet et Wi-Fi sont acceptées, même en réseau Public." : "Réseaux publics bloqués.");
         }
 
         private void TogglePublicAdapter(Net.NetworkCategory.Adapter adapter, bool allow)
@@ -166,35 +195,59 @@ namespace PulseDeck.Tray
             if (allow)
             {
                 var answer = MessageBox.Show(
-                    $"Autoriser les téléphones à se connecter par « {adapter.Name} », que Windows classe en réseau PUBLIC ?\n\n" +
-                    "À faire seulement si c'est votre réseau de confiance (box à la maison). Sur un réseau partagé " +
-                    "(hôtel, école, travail), d'autres appareils pourraient tenter de se connecter à PulseDeck " +
-                    "(ils ont quand même besoin du QR Code ou du PIN).\n\n" +
-                    "Le pare-feu sera réglé pour cette carte uniquement et le sous-réseau local uniquement " +
-                    "(confirmation administrateur de Windows).\n\n" +
-                    "Plus sûr : passer ce réseau en « Privé » dans les paramètres réseau de Windows.",
-                    "PulseDeck — réseau en profil Public", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+                    $"Autoriser les téléphones à se connecter par « {adapter.Name} » ({adapter.Description}) ?\n\n" +
+                    "C'est une carte virtuelle (VPN, machine virtuelle…) : d'autres appareils de ce réseau pourraient " +
+                    "tenter de joindre PulseDeck (ils ont quand même besoin du QR Code ou du PIN).",
+                    "PulseDeck — carte virtuelle", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
                 if (answer != DialogResult.OK) return;
             }
             _app.SetPublicAdapterAllowed(adapter.Id, allow);
             Log.Info($"Carte « {adapter.Name} » en profil Public : {(allow ? "autorisée" : "bloquée")} par l'utilisateur");
-            // Noms des cartes encore autorisées (le script pare-feu travaille par nom de carte)
-            var allowedIds = _app.AllowedPublicAdapters();
-            string names = string.Join(";", Net.NetworkCategory.Adapters().Where(a => allowedIds.Contains(a.Id)).Select(a => a.Name));
+            ApplyFirewall(allow ? $"« {adapter.Name} » autorisée." : $"« {adapter.Name} » de nouveau bloquée.");
+        }
+
+        /// <summary>Met le pare-feu en accord avec le réglage (confirmation administrateur), puis réécoute.</summary>
+        private void ApplyFirewall(string doneMessage)
+        {
+            var names = _app.PublicFirewallInterfaces();
             System.Threading.Tasks.Task.Run(() =>
             {
-                bool firewallOk = UpdateFirewall(names);
+                bool ok = UpdateFirewall(names.Count > 0 ? string.Join(";", names) : null);
                 _ui.Post(_ =>
                 {
                     try { _app.Rebind(); }
                     catch (Exception ex) { Log.Error("Réécoute impossible", ex); }
-                    _icon.ShowBalloonTip(6000, "PulseDeck",
-                        allow
-                            ? (firewallOk ? $"« {adapter.Name} » autorisée : les téléphones peuvent se connecter." : $"« {adapter.Name} » autorisée, mais le pare-feu n'a pas été modifié (confirmation refusée ?).")
-                            : $"« {adapter.Name} » de nouveau bloquée.",
-                        firewallOk ? ToolTipIcon.Info : ToolTipIcon.Warning);
+                    ShowBalloon(ok ? (doneMessage ?? "Pare-feu réglé.") : "Le pare-feu n'a pas été modifié (confirmation refusée ?).",
+                        ok ? ToolTipIcon.Info : ToolTipIcon.Warning, null);
                 }, null);
             });
+        }
+
+        /// <summary>Au démarrage : si une carte en profil Public est utilisée mais que le pare-feu bloque encore
+        /// PulseDeck sur ce profil (ancienne règle), on propose de le régler en un clic.</summary>
+        private void CheckPublicFirewall()
+        {
+            System.Threading.Tasks.Task.Run(() =>
+            {
+                var adapters = Net.NetworkCategory.Adapters();
+                var publicBound = adapters.Where(a => a.Category == Net.NetworkCategory.Public && a.Ips.Any(ip => _app.BoundAddresses.Contains(ip))).ToList();
+                if (publicBound.Count == 0) return;
+                string exe = System.Reflection.Assembly.GetExecutingAssembly().Location;
+                if (!Net.FirewallCheck.BlocksPublic(exe)) return;
+                string names = string.Join(", ", publicBound.Select(a => "« " + a.Name + " »"));
+                Log.Info("Le pare-feu bloque PulseDeck sur le profil Public (" + names + ")");
+                _ui.Post(_ => ShowBalloon(
+                    $"Le pare-feu bloque encore les téléphones sur {names} (réseau Public). Cliquez ici pour l'autoriser.",
+                    ToolTipIcon.Warning, () => ApplyFirewall("Pare-feu réglé : les téléphones peuvent se connecter.")), null);
+            });
+        }
+
+        private Action _balloonAction;
+
+        private void ShowBalloon(string text, ToolTipIcon icon, Action onClick)
+        {
+            _balloonAction = onClick;
+            _icon.ShowBalloonTip(8000, "PulseDeck", text, icon);
         }
 
         /// <summary>Règles de pare-feu PulseDeck (script fourni, qui demande lui-même l'élévation).</summary>
@@ -206,7 +259,7 @@ namespace PulseDeck.Tray
             if (!System.IO.File.Exists(script)) { Log.Warn("Script pare-feu introuvable : " + script); return false; }
             string exe = System.Reflection.Assembly.GetExecutingAssembly().Location;
             string args = $"-NoProfile -ExecutionPolicy Bypass -File \"{script}\" -ExePath \"{exe}\" -Port {_app.Port}";
-            if (!string.IsNullOrEmpty(publicInterfaces)) args += $" -PublicInterfaces \"{publicInterfaces}\"";
+            args += string.IsNullOrEmpty(publicInterfaces) ? " -BlockPublic" : $" -PublicInterfaces \"{publicInterfaces}\"";
             try
             {
                 using (var p = Process.Start(new ProcessStartInfo("powershell.exe", args) { UseShellExecute = false, CreateNoWindow = true }))

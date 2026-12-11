@@ -182,6 +182,11 @@
         if ((o.metric || "").startsWith("hw:") || env.hwError) root.appendChild(h("p.ed-help.muted", { text: env.hwError
           ? `Capteurs HWiNFO : ${env.hwError}. Lancez HWiNFO avec « Shared Memory Support » pour choisir n'importe quel capteur (carte mère, ventilateurs, SSD…).`
           : "Lecture HWiNFO : HWiNFO doit rester lancé (mémoire partagée activée)." }));
+        if (/^(disk\.|drive\.)/.test(o.metric || "") && env.openDrives) {
+          const b = h("button", { type: "button", text: "Choisir les disques surveillés…" });
+          b.addEventListener("click", () => env.openDrives());
+          root.appendChild(b);
+        }
         if (o.metric === "net.ping") root.appendChild(h("p.ed-help.muted", { text: "Ping vers votre box par défaut. Pour un serveur Internet, renseignez « sensors.ping_host » dans config.local.json." }));
         if (o.metric === "phone.battery") root.appendChild(h("p.ed-help.muted", { text: "Batterie de l'écran qui affiche le dashboard. Fournie par Chrome, Edge et Samsung Internet ; Firefox et Safari ne la donnent pas." }));
         if ((o.metric || "").match(/^(gpu|vram)\./)) root.appendChild(gpuSelect());

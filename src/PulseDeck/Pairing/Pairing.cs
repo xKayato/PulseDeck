@@ -38,7 +38,7 @@ namespace PulseDeck.Pairing
                     Url = $"http://{ip}:{app.Port}/auth?token={Uri.EscapeDataString(app.Config.Token)}",
                     PublicUrl = $"http://{ip}:{app.Port}/dashboard",
                     Category = a?.Category,
-                    PublicAllowed = a != null && allowed.Contains(a.Id) && app.BoundAddresses.Contains(ip),
+                    PublicAllowed = app.BoundAddresses.Contains(ip),
                 };
             }).ToList();
             // Les réseaux privés d'abord (ce sont ceux que le téléphone peut joindre)

@@ -39,9 +39,10 @@ PulseDeck expose un serveur HTTP/WebSocket **sur le réseau local uniquement**.
   `javascript:`… sont refusés ; la cible est revalidée à chaque lancement. Les chemins ne sont jamais
   renvoyés aux téléphones.
 - **OBS** : connexion uniquement à `127.0.0.1` (obs-websocket), mot de passe gardé sur le PC.
-- **Réseaux en profil Public** : ignorés par défaut. L'utilisateur peut autoriser explicitement une carte
-  (menu de la barre des tâches, avec avertissement) : écoute sur cette carte seulement, règle de pare-feu
-  limitée à cette carte et au sous-réseau local.
+- **Réseaux en profil Public** : les vraies cartes (Ethernet, Wi-Fi) sont acceptées automatiquement, car Windows
+  classe souvent le réseau de la maison en Public ; les VPN et cartes virtuelles sont exclus (une carte virtuelle
+  peut être autorisée individuellement, avec avertissement). Règle de pare-feu limitée à ces cartes et au
+  sous-réseau local ; désactivable depuis la barre des tâches.
 - **Profil automatique** : désactivé par défaut ; lit seulement le nom du programme au premier plan
   (aucun accès au jeu) et ne fait que proposer un profil, chaque écran décide.
 

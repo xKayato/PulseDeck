@@ -49,7 +49,7 @@ namespace PulseDeck.Net
             return list;
         }
 
-        public static List<string> BindAddresses(object setting, ICollection<string> allowedPublicAdapters = null)
+        public static List<string> BindAddresses(object setting, ICollection<string> allowedPublicAdapters = null, bool autoPhysical = false)
         {
             if (setting is List<object> explicitList) return explicitList.Select(x => x?.ToString()).Where(x => x != null).ToList();
             switch (setting as string)
@@ -59,14 +59,16 @@ namespace PulseDeck.Net
                 default:
                     var l = new List<string> { "127.0.0.1" };
                     // Interfaces en profil Public (Wi-Fi public, VPN…) exclues : ni le pare-feu ni l'utilisateur ne les considèrent sûres
-                    // sauf si l'utilisateur a autorisé explicitement cette carte (menu de la barre des tâches)
+                    // sauf les vraies cartes (Ethernet, Wi-Fi) en mode automatique, et celles que l'utilisateur a autorisées
                     var adapters = NetworkCategory.Adapters();
                     foreach (var ip in PrivateIPv4Addresses())
                     {
                         var adapter = adapters.FirstOrDefault(a => a.Ips.Contains(ip));
                         if (adapter?.Category == NetworkCategory.Public)
                         {
-                            if (allowedPublicAdapters != null && allowedPublicAdapters.Contains(adapter.Id))
+                            if (autoPhysical && adapter.Physical)
+                                Core.Log.Info($"Interface {ip} ({adapter.Name}) en profil Public : carte physique, autorisée automatiquement");
+                            else if (allowedPublicAdapters != null && allowedPublicAdapters.Contains(adapter.Id))
                                 Core.Log.Info($"Interface {ip} ({adapter.Name}) en profil Public, autorisée par l'utilisateur");
                             else
                             {
